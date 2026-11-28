@@ -4,7 +4,7 @@ const path = require('path');
 const solver = require('../lib/ns_captcha_solver.js');
 (async () => {
  const root = path.join(__dirname, '..', 'logs', 'captcha_fail');
- const cases = [['1793956240299',136,60],['1793973126549',101,51],['1793974400180',182,43]];
+ const cases = [['1793956240299',136,60],['1793973126549',101,51],['1793974400180',182,43],['1795881417872',176,90]];
  let failed = false;
  for (const [id, expectedX, expectedY] of cases) {
   const bg = await solver.loadImageRGBA(path.join(root, 'verify_rejected_'+id+'_background.png'));

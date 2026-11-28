@@ -61,5 +61,11 @@
     "expectedX": 289,
     "confidence": "high",
     "notes": "Kotak kanan x=289 cocok dengan potongan alat musik dan garis lantai; pattern/checker nyaris nol. Jawaban lama x=115 ditolak server."
+  },
+  "1795881417872": {
+    "type": "drag_shape",
+    "expectedAnswer": "176,90",
+    "confidence": "high",
+    "notes": "Piece segitiga cocok dengan target segitiga di x=176,y=90. Detector speckle kasar memilih x=174,y=86 dan server menolak jawabannya."
   }
 }
