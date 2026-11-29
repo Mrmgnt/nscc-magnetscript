@@ -56,7 +56,7 @@ const DEFAULT_WAIT_FULL_TIMEOUT_MS = 45000;
 const DEFAULT_HOST_START_TIMEOUT_MS = 75000;
 const ENERGY_RECHECK_MS = 15 * 60 * 1000;
 const CAPTCHA_JOIN_TIMEOUT_MS = 4000;
-const MAX_KICKS_PER_ROOM = 2;
+const MAX_KICKS_PER_ROOM = 1;
 const MAX_LOW_LEVEL_RM_SEEN = 2;
 const KICK_SKIP_MS = 600000;
 const SKILL_META = {
@@ -926,10 +926,8 @@ function chooseQuickmatchTurn(charName, skills, enemyIds, turn, opts = {}) {
 function captchaRetryDecision(outcome) {
     if (outcome && outcome.ok) return { action: 'verified' };
     const failsLeft = Number(outcome && outcome.failsLeft);
-    if (outcome && outcome.reason === 'verification_rejected' && Number.isFinite(failsLeft) && failsLeft >= 5) {
-        return { action: 'retry', failsLeft };
-    }
-    return { action: 'stop', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null };
+    if (Number.isFinite(failsLeft) && failsLeft <= 0) return { action: 'stop', failsLeft };
+    return { action: 'retry_room', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null };
 }
 function chooseMinotaurTurn(skills, enemyIds, turn, hostDodgeFirst = false) {
     const head = enemyIds && enemyIds[0];
@@ -1020,6 +1018,7 @@ async function runLive(args, account) {
         const rejectedRoomUntil = new Map();
         const rejectedMasterUntil = new Map();
         const roomKicks = new Map();
+        const kickedRoomIds = new Set();
         const lowLevelRmCounts = new Map();
         const bufferedBattle = [];
         const blockRoom = (roomId, reason, ttlMs = 120000) => {
@@ -1085,7 +1084,11 @@ async function runLive(args, account) {
                 if (!active || active.done || active.joinAccepted || solvingCaptcha) return;
                 active.captchaRequested = true;
                 if (joinRejectTimer) { clearTimeout(joinRejectTimer); joinRejectTimer = null; }
-                if (++captchaAttempts > 2) { fatal = new Error('CAPTCHA berulang; berhenti agar akun tidak terkunci.'); return; }
+                if (++captchaAttempts > 2) {
+                    blockRoom(active.room && active.room.id, 'captcha_repeated', KICK_SKIP_MS);
+                    resetActive('captcha_repeated');
+                    return;
+                }
                 solvingCaptcha = true;
                 line('  #' + active.match + ' CAPTCHA verifikasi join...');
                 solverSession.ensure().then(() => solver.solve('pve')).then(async outcome => {
@@ -1094,13 +1097,11 @@ async function runLive(args, account) {
                         fatal = new Error('CAPTCHA ditolak server. fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Selesaikan manual sebelum lanjut.');
                         return;
                     }
-                    if (decision.action === 'retry') {
-                        line('  CAPTCHA ditolak; fails_left=' + decision.failsLeft + '. Ulang join room.');
-                        await sleep(600);
-                        if (active && !active.done) {
-                            sock.joinRoom(active.room.id, '', currentPve.ver);
-                            watchJoinResponse('captcha_join_timeout', CAPTCHA_JOIN_TIMEOUT_MS);
-                        }
+                    if (decision.action === 'retry_room') {
+                        const roomId = active && active.room && active.room.id;
+                        line('  CAPTCHA gagal; fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Cari room lain.');
+                        blockRoom(roomId, 'captcha_failed', KICK_SKIP_MS);
+                        resetActive('captcha_failed');
                         return;
                     }
                     // Give server verification state time to reach PvE socket before retrying join.
@@ -1256,7 +1257,8 @@ async function runLive(args, account) {
                 const kickRes = recordRoomKick(roomKicks, active.room && active.room.id, masterId);
                 line('  #' + active.match + ' SERVER kick_user' + (detail.reason ? ' (' + detail.reason + ')' : '') + ' [kick ' + kickRes.count + '/' + MAX_KICKS_PER_ROOM + ' di room ' + (active.room && active.room.id) + ']');
                 if (kickRes.blocked) {
-                    blockRoom(active.room.id, 'kicked_2x', KICK_SKIP_MS);
+                    kickedRoomIds.add(String(active.room.id));
+                    blockRoom(active.room.id, 'kicked', KICK_SKIP_MS);
                 }
                 resetActive('kick_user');
             });
@@ -1388,7 +1390,8 @@ async function runLive(args, account) {
                 const nowMs = Date.now();
                 for (const [roomId, until] of rejectedRoomUntil) if (until <= nowMs) rejectedRoomUntil.delete(roomId);
                 for (const [mId, until] of rejectedMasterUntil) if (until <= nowMs) rejectedMasterUntil.delete(mId);
-                const picked = pickRoom(rooms, quest.quest, botId, new Set(rejectedRoomUntil.keys()), new Set(rejectedMasterUntil.keys()), roomCharMap);
+                const blockedRooms = new Set([...rejectedRoomUntil.keys(), ...kickedRoomIds]);
+                const picked = pickRoom(rooms, quest.quest, botId, blockedRooms, new Set(rejectedMasterUntil.keys()), roomCharMap);
                 const battleNo = report.matches.length + 1;
                 report.scans.push({ at: new Date().toISOString(), rooms: rooms.length, candidate: picked.room && picked.room.id, rejects: picked.evaluated.filter(item => item.reason !== 'accepted') });
                 if (!picked.room) {

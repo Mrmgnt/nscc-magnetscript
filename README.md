@@ -28,7 +28,7 @@
   - Mendukung mode `status`, `battle`, `minigame`, `full`, scheduler `loop`, serta multi-akun melalui `ns_multi_manager.js` (`thanksgiving_battle`, `thanksgiving_minigame`, `thanksgiving_full`).
 - **Auto Co-op Hunting Minotaur Extreme (`ns_coop_minotaur.js`)**:
   - Tiga akun unik: host round-robin, dua akun lain join; duplikat host/main digabung.
-  - Captcha slider/drag melalui Edge masih eksperimental; rotate/grid berhenti tanpa menebak.
+  - Captcha slider/drag melalui Edge masih eksperimental; grid memilih tile dari nama/URL atau signature gambar, lalu berhenti tanpa submit bila tile belum bisa diklasifikasi.
   - Hasil dan energy server dicatat ke `coop_report.json`; tidak ada pembelian energy.
 - **Multi-Account & Multi-Character Manager (`ns_multi_manager.js`)**:
   - Eksekusi massal farming seluruh akun dan karakter dari file `accounts.txt`.

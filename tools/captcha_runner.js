@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { decodePNG } = require('../lib/png_decoder');
-const { detectSliderTarget, detectSpeckledShape } = require('../lib/ns_captcha_solver');
+const { detectSliderTarget, detectSpeckledShape, gridAnswerForTarget, normalizeGridTarget } = require('../lib/ns_captcha_solver');
 const { getLabels, LOGS_DIR } = require('./captcha_inventory');
 
 const TOLERANCE_PX = 3;
@@ -22,6 +22,26 @@ function runOfflineTests(opts = {}) {
 
     for (const id of ids) {
         const lbl = labels[id];
+        if (lbl.type === 'grid_select') {
+            const targets = Array.isArray(lbl.knownTargets) ? lbl.knownTargets : Object.keys(lbl.targets || {});
+            for (const [offset, target] of targets.entries()) {
+                const expectedIndices = [((offset * 3) % 9) + 1, ((offset * 3 + 5) % 9) + 1].sort((left, right) => left - right);
+                const tiles = Array.from({ length: 9 }, (_, tileOffset) => ({
+                    index: tileOffset + 1,
+                    src: 'https://captcha.example/' + (expectedIndices.includes(tileOffset + 1) ? target.replace(/\s+/g, '-') : 'other-' + (tileOffset + 1)) + '.png',
+                }));
+                const answer = gridAnswerForTarget(target, tiles);
+                const pass = Boolean(answer && JSON.stringify(answer.indices) === JSON.stringify(expectedIndices));
+                if (pass) passed++;
+                results.push({ id, type: lbl.type, target, expectedIndices, detectedIndices: answer && answer.indices, pass, confidence: lbl.confidence, notes: lbl.notes });
+            }
+            for (const [alias, target] of Object.entries(lbl.aliases || {})) {
+                const pass = normalizeGridTarget(alias) === target;
+                if (pass) passed++;
+                results.push({ id, type: lbl.type, alias, target, pass, confidence: lbl.confidence, notes: lbl.notes });
+            }
+            continue;
+        }
         if (lbl.type === 'slider') {
             const bgFile = path.join(LOGS_DIR, `verify_rejected_${id}_background.png`);
             const pcFile = path.join(LOGS_DIR, `verify_rejected_${id}_piece.png`);

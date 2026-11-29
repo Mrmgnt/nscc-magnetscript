@@ -8,6 +8,7 @@ const assert = require('assert');
 const { formatCerberusReport, sendHermesReport } = require('./lib/ns_hermes_notify.js');
 const { PveSocket } = require('./lib/ns_pve_socket.js');
 const { PveBattle } = require('./lib/ns_pve_battle.js');
+const { normalizeGridTarget, extractGridTarget, gridChallengeText, dataImageSignature, gridChallengeTarget, gridAnswerForTarget, isGridSelectChallenge } = require('./lib/ns_captcha_solver.js');
 const source = fs.readFileSync(path.join(__dirname, 'ns_coop_minotaur.js'), 'utf8');
 const cut = source.indexOf('\n(async () => {');
 const context = { module: { exports: {} }, require(name) { if (name === 'fs') return fs; if (name === 'os') return os; if (name === 'path') return path; if (name === './nsclient.js') return {}; if (name.includes('ns_pve_socket')) return { PveSocket: {} }; if (name.includes('ns_pve_battle')) return { PveBattle }; if (name.includes('ns_hermes_notify')) return { formatCerberusReport, sendHermesReport }; throw new Error(name); }, console, process: { hrtime: process.hrtime, env: {}, stdout: {} }, setTimeout, clearTimeout };
@@ -74,8 +75,27 @@ assert.equal(chooseMinotaurTurn(skills, ['head', 'left'], 0).targetId, 'head');
 assert.equal(chooseMinotaurTurn([{ id: '39', skillId: 'skill39' }, { id: '2004', skillId: 'skill2004' }], ['head'], 0, true).skill.skillId, 'skill39');
 assert.equal(chooseMinotaurTurn(skills, ['head', 'left'], 1).skill.skillId, 'skill632');
 assert.equal(chooseMinotaurTurn([{ id: '345', skillId: 'skill345' }], ['head', 'left'], 1).targetId, 'left');
-assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 76 }).action, 'retry');
-assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 4 }).action, 'stop');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 76 }).action, 'retry_room');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 4 }).action, 'retry_room');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 0 }).action, 'stop');
+assert.equal(normalizeGridTarget('KYU   BI'), 'kyubi');
+assert.equal(extractGridTarget('Select all KAZUYA'), 'kazuya');
+assert.equal(extractGridTarget(gridChallengeText({ target_name: 'Select all ROKUBI' })), 'rokubi');
+const sanbiPrompt = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'logs', 'captcha_fail', 'grid_unknown_1795939802373_prompt.png')).toString('base64');
+assert.equal(dataImageSignature(sanbiPrompt), 'f6ede48bf90685300b5aaeb1f9b8e90c8c6f13ec363b4723fee1418aabc82e36');
+assert.equal(gridChallengeTarget({ prompt: sanbiPrompt }, 'Login'), 'sanbi');
+const gridTiles = (target, indexes) => Array.from({ length: 9 }, (_, offset) => ({ index: offset + 1, src: 'https://captcha.example/' + (indexes.includes(offset + 1) ? target : 'other-' + (offset + 1)) + '.png' }));
+assert.deepEqual(gridAnswerForTarget('kyubi', gridTiles('kyubi', [1, 8])).indices, [1, 8]);
+assert.deepEqual(gridAnswerForTarget('ROKUBI', gridTiles('rokubi', [2, 6, 9])).indices, [2, 6, 9]);
+assert.deepEqual(gridAnswerForTarget('SHUJI', gridTiles('shuji', [3, 7])).indices, [3, 7]);
+assert.deepEqual(gridAnswerForTarget('KEISUKE', gridTiles('keisuke', [1, 4, 8])).indices, [1, 4, 8]);
+assert.deepEqual(gridAnswerForTarget('LITTLE RAINBOW BIRD', gridTiles('little-rainbow-bird', [5, 9])).indices, [5, 9]);
+assert.deepEqual(gridAnswerForTarget('MASAKI', gridTiles('masaki', [2, 7])).indices, [2, 7]);
+assert.deepEqual(gridAnswerForTarget('SANBI', gridTiles('sanbi', [4, 6, 8])).indices, [4, 6, 8]);
+assert.deepEqual(gridAnswerForTarget('GOBI', gridTiles('gobi', [3, 5])).indices, [3, 5]);
+assert.deepEqual(gridAnswerForTarget('NIBI', gridTiles('nibi', [2, 9])).indices, [2, 9]);
+assert.equal(gridAnswerForTarget('NIBI', gridTiles('other', [])), null);
+assert.equal(isGridSelectChallenge({ type: 'grid_color' }), true);
 console.log('OK: public room parser, quest, other-Emblem filter, room selection');
 // --- Cerberus host-room: roster / level / skill planning ---
 assert.equal(normCharId('95114'), '00095114');
@@ -276,11 +296,10 @@ assert.ok(waPayload.summary.includes('gold46000'));
     assert.equal(hostSuper.skill.action, 'senjutsu');
     assert.equal(hostSuper.override, true);
     assert.equal(chooseQuickmatchTurn('Uchiha Razq', razqWithSuper, ['5011'], 1, { boss: 'minotaur', reactiveForcePending: true }).skill.skillId, 'skill633');
-    // Max 2x kick in same room switches to another room
+    // First kick blocks same room for the rest of this runner session.
     const kicksMap = new Map();
-    assert.deepEqual(recordRoomKick(kicksMap, '5770', '11111', 1000), { count: 1, blocked: false });
-    assert.deepEqual(recordRoomKick(kicksMap, '5771', '22222', 1500), { count: 1, blocked: false });
-    assert.deepEqual(recordRoomKick(kicksMap, '5770', '11111', 2000), { count: 2, blocked: true });
+    assert.deepEqual(recordRoomKick(kicksMap, '5770', '11111', 1000), { count: 1, blocked: true });
+    assert.deepEqual(recordRoomKick(kicksMap, '5771', '22222', 1500), { count: 1, blocked: true });
     const blockedAfterKick = new Set(['5770']);
     const switchRooms = [
         { room_id: '5770', quest: 5333, master_id: '11111', player_count: 1, max_player: 3, character_array: [{ char_id: '11111', level: 100, is_emblem: true }] },
@@ -386,5 +405,5 @@ assert.ok(waPayload.summary.includes('gold46000'));
         battleState: { cp: 4000, sp: 1000, cooldowns: cdAlmostAll, livingTargetId: 5330 },
     });
     assert.equal(weaponPick.action, 'weapon_attack');
-    console.log('OK: STB flags & Hermes WhatsApp HMAC webhook delivery & Reactive Force & Kick 2x & RM<80 2x & Password 1x & Priority Speedups');
+console.log('OK: STB flags & Hermes WhatsApp HMAC webhook delivery & Reactive Force & Kick 1x & RM<80 2x & Password 1x & Priority Speedups');
 })();

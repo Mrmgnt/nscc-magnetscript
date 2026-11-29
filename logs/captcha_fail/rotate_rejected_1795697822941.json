@@ -12,5 +12,20 @@
     "target": 210,
     "clicks": 2,
     "useRight": false
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795697822941",
+    "artifactPrefix": "rotate_rejected_1795697822941",
+    "artifacts": [
+      "rotate_rejected_1795697822941.json",
+      "rotate_rejected_1795697822941_background.png",
+      "rotate_rejected_1795697822941_piece.png",
+      "rotate_rejected_1795697822945.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
   }
 }

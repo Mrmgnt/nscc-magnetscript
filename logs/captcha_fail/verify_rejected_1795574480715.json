@@ -32,5 +32,20 @@
       "x": 13.598968505859375,
       "y": 22.494781494140625
     }
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795574480715",
+    "artifactPrefix": "verify_rejected_1795574480715",
+    "artifacts": [
+      "verify_rejected_1795574480715.json",
+      "verify_rejected_1795574480715_background.png",
+      "verify_rejected_1795574480715_piece.png",
+      "verify_rejected_1795574480738.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
   }
 }

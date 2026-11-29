@@ -1,0 +1,122 @@
+{
+  "type": "grid_color",
+  "dom": {},
+  "details": {
+    "reason": "target_unknown",
+    "prompt": "ACCOUNT\nLogin\nRegister\n  LOGIN\nForgot Password?\nInvalid attempts: 31/35",
+    "tiles": [
+      {
+        "index": 1,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "c9b50d9462ea78dc0b1fc83fea6753621271dc820ccbe354caac18e54e340f88",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 2,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "ea2f2b4e25acff6b4c31fa224749e7d7a9f64db330c47396b2ac3dbe0aa95d3e",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 3,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "46fb34a18df3b98b6c3532530d2b5d700f74f9e94d72d2b1fba540b56b3fd675",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 4,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "18d33bc19dac118e07d06543c95065eb25be1b4968ebe12b743dc60cc77c5d95",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 5,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "6f9397416ddc1af05b05f55844fa9cb4ce321fbf8451991840dac4ee240d55d2",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 6,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "15348c2391bdd5027b674b4aa047fc18f26b99ed0270d7fa51e1cdad5a745fc2",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 7,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "55611c4da63b3706127a1d8032d86418f9245abead61dcb34c693332f660f1a7",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 8,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "e879e6484e2c08782816e1b944db466e1df6ff7d99be1147c96c13eb87795432",
+        "sourceType": "data_image"
+      },
+      {
+        "index": 9,
+        "width": 41,
+        "height": 41,
+        "alt": "",
+        "title": "",
+        "ariaLabel": "",
+        "name": "",
+        "signature": "158d40178a6bd30526ed1883fc3d1bdb2b748f72a63b67035e11493095799f47",
+        "sourceType": "data_image"
+      }
+    ],
+    "target": null,
+    "challengeKeys": [
+      "type",
+      "challenge_id",
+      "cls",
+      "da",
+      "btn_align",
+      "direction",
+      "btn_img",
+      "tiles",
+      "prompt",
+      "hmac"
+    ]
+  }
+}

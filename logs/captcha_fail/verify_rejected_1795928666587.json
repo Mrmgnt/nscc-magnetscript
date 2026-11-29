@@ -1,0 +1,90 @@
+{
+  "type": "slider",
+  "start_x": 330,
+  "max_x": 330,
+  "track_w": 380,
+  "dom": {},
+  "details": {
+    "target": {
+      "x": 81,
+      "y": 0,
+      "score": 138.64878787878786,
+      "borderMismatch": 88.96,
+      "histScore": 0.662,
+      "candidates": [
+        {
+          "x": 31,
+          "score": 184.2589393939394,
+          "borderMismatch": 107.49,
+          "histScore": 1.024,
+          "boundary": 14448,
+          "pattern": 41.3436,
+          "checker": 0.5364
+        },
+        {
+          "x": 81,
+          "score": 138.64878787878786,
+          "borderMismatch": 88.96,
+          "histScore": 0.662,
+          "boundary": 30434,
+          "pattern": 1.8264,
+          "checker": 0.0444
+        },
+        {
+          "x": 131,
+          "score": 158.36651515151513,
+          "borderMismatch": 96.29,
+          "histScore": 0.828,
+          "boundary": 15706,
+          "pattern": 50.8284,
+          "checker": 0.5856
+        },
+        {
+          "x": 288,
+          "score": 144.40469696969694,
+          "borderMismatch": 97.65,
+          "histScore": 0.623,
+          "boundary": 27421,
+          "pattern": 2.212,
+          "checker": 0.0292
+        }
+      ]
+    },
+    "images": {
+      "scaleX": 0.6926314504523027,
+      "scaleY": 0.692578125,
+      "initialX": 231,
+      "initialY": 0,
+      "trackWidth": 265.9999694824219,
+      "background": {
+        "width": 380,
+        "height": 140
+      },
+      "piece": {
+        "width": 50,
+        "height": 140
+      }
+    },
+    "deltaX": -174.89685251336348,
+    "deltaY": 0,
+    "position": {
+      "x": 56,
+      "y": 0
+    }
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795928666587",
+    "artifactPrefix": "verify_rejected_1795928666587",
+    "artifacts": [
+      "verify_rejected_1795928666587.json",
+      "verify_rejected_1795928666587_background.png",
+      "verify_rejected_1795928666587_piece.png",
+      "verify_rejected_1795928666591.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "type": "grid_color",
+  "dom": {},
+  "details": {
+    "reason": "target_unknown",
+    "prompt": {
+      "unavailable": "incomplete_data_image"
+    },
+    "tiles": [
+      {
+        "index": 1,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 2,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 3,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 4,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 5,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 6,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 7,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 8,
+        "width": 41,
+        "height": 41
+      },
+      {
+        "index": 9,
+        "width": 41,
+        "height": 41
+      }
+    ],
+    "target": null,
+    "challengeKeys": [
+      "type",
+      "challenge_id",
+      "cls",
+      "da",
+      "btn_align",
+      "direction",
+      "btn_img",
+      "tiles",
+      "prompt",
+      "hmac"
+    ]
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795931472825",
+    "artifactPrefix": "grid_unknown_1795931472825",
+    "artifacts": [
+      "grid_unknown_1795931472825.json",
+      "grid_unknown_1795931472828.png"
+    ],
+    "status": "failed",
+    "review": {
+      "state": "pending"
+    }
+  }
+}
