@@ -251,21 +251,23 @@ async function expandAccountsIfNeeded(rawAccounts, concurrency = DEFAULT_CONCURR
     return expanded;
 }
 
-function pipeWithPrefix(stream, prefix, isErr = false) {
+function pipeWithPrefix(stream, prefix, isErr = false, onLine = null) {
     let remainder = '';
+    const emitLine = p => {
+        if (!p.trim()) return;
+        if (isErr && /tput|tcsetattr|Inappropriate ioctl/i.test(p)) return;
+        if (typeof onLine === 'function') onLine(p);
+        console.log(prefix ? `${prefix} ${p}` : p);
+    };
     stream.on('data', chunk => {
         const text = remainder + chunk.toString('utf8');
         const parts = text.split(/\r?\n/);
         remainder = parts.pop() || '';
-        for (const p of parts) {
-            if (!p.trim()) continue;
-            if (isErr && /tput|tcsetattr|Inappropriate ioctl/i.test(p)) continue;
-            console.log(`${prefix} ${p}`);
-        }
+        for (const p of parts) emitLine(p);
     });
     stream.on('end', () => {
         if (remainder.trim()) {
-            console.log(`${prefix} ${remainder}`);
+            emitLine(remainder);
             remainder = '';
         }
     });
@@ -274,6 +276,37 @@ function pipeWithPrefix(stream, prefix, isErr = false) {
 function runScriptForAccount(scriptName, args, acc, opts = {}) {
     return new Promise(resolve => {
         const prefix = opts.prefix || '';
+        const captureSummary = Boolean(opts.captureSummary);
+        let note = '';
+        const inspectLine = lineText => {
+            const mDraw = lineText.match(/\[Ringkasan Lucky Draw\]\s*(.+)$/);
+            if (mDraw) {
+                note = mDraw[1].trim();
+                return;
+            }
+            const mEvent = lineText.match(/\[Ringkasan Event\]\s*(.+)$/);
+            if (mEvent) {
+                note = mEvent[1].trim();
+                return;
+            }
+            const mJutsu = lineText.match(/\[Ringkasan Jutsu\]\s*(.+)$/);
+            if (mJutsu) {
+                note = mJutsu[1].trim();
+                return;
+            }
+            if (/sudah memiliki Pet Ninja Turkey/i.test(lineText)) {
+                note = 'SKIP: Sudah punya Pet Ninja Turkey';
+                return;
+            }
+            if (/khusus untuk akun Non-Emblem/i.test(lineText)) {
+                note = 'SKIP: Akun Emblem';
+                return;
+            }
+            const mNoDraw = lineText.match(/Lucky Draw\s*:\s*(\d+\s+Turkey Coin tersedia.*dilewati\.)/);
+            if (mNoDraw && !note) {
+                note = mNoDraw[1].trim();
+            }
+        };
         const childEnv = Object.assign({}, process.env);
         delete childEnv.NS_CHAR_ID;
         delete childEnv.NS_CHAR_NAME;
@@ -290,7 +323,7 @@ function runScriptForAccount(scriptName, args, acc, opts = {}) {
         if (acc.charLevel) childEnv.NS_CHAR_LEVEL = String(acc.charLevel);
 
         const scriptPath = path.join(__dirname, scriptName);
-        const usePipe = Boolean(prefix);
+        const usePipe = Boolean(prefix) || captureSummary;
         const child = spawn(process.execPath, [scriptPath, ...args], {
             cwd: __dirname,
             env: childEnv,
@@ -300,18 +333,18 @@ function runScriptForAccount(scriptName, args, acc, opts = {}) {
         activeChildren.add(child);
 
         if (usePipe) {
-            pipeWithPrefix(child.stdout, prefix, false);
-            pipeWithPrefix(child.stderr, prefix, true);
+            pipeWithPrefix(child.stdout, prefix, false, inspectLine);
+            pipeWithPrefix(child.stderr, prefix, true, null);
         }
 
         child.on('close', code => {
             activeChildren.delete(child);
-            resolve({ ok: code === 0, code });
+            resolve({ ok: code === 0, code, note });
         });
 
         child.on('error', err => {
             activeChildren.delete(child);
-            resolve({ ok: false, error: err.message });
+            resolve({ ok: false, error: err.message, note });
         });
     });
 }
@@ -411,6 +444,7 @@ function buildScriptArgs(action, acc, extraArgs) {
     if (base === 'thanksgiving_minigame') return ['minigame'];
     if (base === 'thanksgiving_lucky_draw') return ['lucky-draw'];
     if (base === 'thanksgiving_full') return ['full'];
+    if (base === 'academy_jutsu') return ['once'];
     return ['--pure'];
 }
 
@@ -464,6 +498,8 @@ function resolveActionMeta(action) {
             return { targetScript: 'ns_thanksgiving.js', actionLabel: 'THANKSGIVING AUTO DRAW LUCKY DRAW (HABISKAN COIN)' };
         case 'thanksgiving_full':
             return { targetScript: 'ns_thanksgiving.js', actionLabel: 'FULL EVENT MISSION THANKSGIVING (BATTLE + WEREWOLF MINI-GAME)' };
+        case 'academy_jutsu':
+            return { targetScript: 'ns_academy_jutsu.js', actionLabel: 'AUTO LEARN JUTSU ELEMEN TANPA TOKEN (KHUSUS NON-EMBLEM)' };
         default:
             return { targetScript: 'ns_daily.js', actionLabel: 'JATAH HARIAN FULL (ABSEN+CALENDAR+SCRATCH+TOKEN + TP/SS + EUDEMON + CLAIM HH)' };
     }
@@ -544,9 +580,10 @@ async function runBulk(action, extraArgs = [], delaySec = DEFAULT_DELAY_SEC, con
         line(`${idxLabel} Memulai: ${acc.user} | Karakter: ${charDesc} | Target: Lv ${acc.targetLevel} ...`);
 
         const accStart = Date.now();
+        const captureSummary = baseAction.includes('thanksgiving') || baseAction === 'auto_all_event' || baseAction === 'academy_jutsu';
         let res;
         try {
-            res = await runTaskFn(targetScript, scriptArgs, acc, { prefix });
+            res = await runTaskFn(targetScript, scriptArgs, acc, { prefix, captureSummary });
         } catch (e) {
             res = { ok: false, error: e.message };
         }
@@ -559,7 +596,7 @@ async function runBulk(action, extraArgs = [], delaySec = DEFAULT_DELAY_SEC, con
                 await acquireLaunchSlot();
             }
             try {
-                res = await runTaskFn(targetScript, scriptArgs, acc, { prefix });
+                res = await runTaskFn(targetScript, scriptArgs, acc, { prefix, captureSummary });
             } catch (e) {
                 res = { ok: false, error: e.message };
             }
@@ -572,10 +609,10 @@ async function runBulk(action, extraArgs = [], delaySec = DEFAULT_DELAY_SEC, con
 
         if (res.ok) {
             line(`${idxLabel} SELESAI: ${acc.user} (${charDesc}) (durasi: ${accDuration}s)`);
-            results.push({ user: acc.user, slot: acc.slot, charName: acc.charName || '', targetLevel: acc.targetLevel, status: 'SUCCESS', duration: accDuration });
+            results.push({ user: acc.user, slot: acc.slot, charName: acc.charName || '', targetLevel: acc.targetLevel, status: 'SUCCESS', duration: accDuration, ...(res.note ? { note: res.note } : {}) });
         } else {
             line(`${idxLabel} GAGAL: ${acc.user} (${charDesc}) (exit: ${res.code || res.error})`);
-            results.push({ user: acc.user, slot: acc.slot, charName: acc.charName || '', targetLevel: acc.targetLevel, status: 'FAILED', code: res.code, error: res.error, duration: accDuration });
+            results.push({ user: acc.user, slot: acc.slot, charName: acc.charName || '', targetLevel: acc.targetLevel, status: 'FAILED', code: res.code, error: res.error, duration: accDuration, ...(res.note ? { note: res.note } : {}) });
         }
     }
 
@@ -649,7 +686,8 @@ async function runBulk(action, extraArgs = [], delaySec = DEFAULT_DELAY_SEC, con
     results.forEach((r, idx) => {
         const st = r.status === 'SUCCESS' ? '✓ OK  ' : '✗ GAGAL';
         const cLabel = r.charName ? `Slot ${r.slot} (${r.charName})` : `Slot ${r.slot}`;
-        console.log(`  ${idx + 1}. [${st}] ${r.user.padEnd(16)} ${cLabel.padEnd(22)} (${r.duration}s)`);
+        const noteText = r.note ? ` -> ${r.note}` : '';
+        console.log(`  ${idx + 1}. [${st}] ${r.user.padEnd(16)} ${cLabel.padEnd(22)} (${r.duration}s)${noteText}`);
     });
     console.log('==========================================================\n');
 
@@ -715,6 +753,15 @@ async function runBulkLoop(action, extraArgs = [], delaySec = DEFAULT_DELAY_SEC,
         }
 
         if (cycle >= maxCycles) break;
+        if (
+            ['thanksgiving_battle', 'thanksgiving_minigame', 'thanksgiving_full'].includes(currentAction) &&
+            summary.details &&
+            summary.details.length > 0 &&
+            summary.details.every(d => d.note === 'SKIP: Sudah punya Pet Ninja Turkey')
+        ) {
+            line('[SCHEDULER MULTI-AKUN STOP] Seluruh karakter di antrean sudah memiliki Pet Ninja Turkey — auto-loop dihentikan.');
+            break;
+        }
 
         line(`[SCHEDULER MULTI-AKUN] Putaran #${cycle} tuntas. Energi/Heart & Bullet Werewolf habis -> Standby ${intervalMin} menit (${formatSec(waitSec)}) sebelum Putaran #${cycle + 1}...`);
         line('[SCHEDULER MULTI-AKUN] Tekan [Q] atau [Ctrl+C] kapan saja untuk berhenti.');
@@ -768,15 +815,41 @@ async function interactiveMenu() {
     console.log(' 12. FULL EVENT MISSION: Battle + Wolf Mini-game [AUTO-LOOP 15 MENIT]');
     console.log(' 16. Auto Draw Lucky Draw (Habiskan Lucky Gatcha Coin)');
     console.log('');
-    console.log('  [ MISI & LEVELING MULTI-AKUN ]');
+    console.log('  [ MISI, ACADEMY, KARI & LEVELING MULTI-AKUN ]');
     console.log(' 13. Misi Grade S Saja (Auto Stamina Runner - Stage 1-4 / Loop 15m)');
     console.log(' 14. Auto Grinding Level + Ujian Saja (Target level di accounts.txt)');
+    console.log(' 17. Auto Learn Jutsu Elemen Non-Emblem (Tanpa Token + Scheduler Presisi)');
+    console.log(' 18. Multi-Farm Crystal & Heart of Kari (Send Gift + Ask Friend + Share/Claim + Mailbox)');
     console.log('  0. Kembali ke Menu Utama');
     console.log('======================================================================');
 
-    const choice = (await ask('Pilih menu [0-16, Enter = 5 (Full Automate)] : ')).trim() || '5';
+    const choice = (await ask('Pilih menu [0-18, Enter = 5 (Full Automate)] : ')).trim() || '5';
     if (choice === '0') {
         rl.close();
+        return;
+    }
+
+    if (choice === '18') {
+        const defMain = process.env.NS_USER || (accounts[0] && accounts[0].user) || '';
+        const targetU = (await ask(`Username Akun Utama Penerima Kari${defMain ? ` [${defMain}]` : ''} : `)).trim() || defMain;
+        const targetChar = (await ask('Target Karakter Penerima (Nama / Slot / ID, Enter = Slot 1 / Karakter Aktif) : ')).trim() ||
+            (targetU.toLowerCase() === (process.env.NS_USER || '').toLowerCase() ? (process.env.NS_CHAR_ID || '1') : '1');
+        rl.close();
+        const { runMultiKariFarm } = require('./ns_dummy_farmer.js');
+        await runMultiKariFarm({ targetUser: targetU, targetChar });
+        return;
+    }
+
+    if (choice === '17') {
+        const loopJutsuAns = (await ask('Aktifkan Scheduler Presisi (tunggu timer selesai -> otomatis learn jutsu terbaru lagi)? [Y/n, Enter = Y] : ')).trim().toLowerCase();
+        const useJutsuScheduler = loopJutsuAns === '' || loopJutsuAns === 'y' || loopJutsuAns === 'yes';
+        rl.close();
+        const { runMultiNonEmblemOnce, runMultiNonEmblemLoop } = require('./ns_academy_jutsu.js');
+        if (useJutsuScheduler) {
+            await runMultiNonEmblemLoop();
+        } else {
+            await runMultiNonEmblemOnce();
+        }
         return;
     }
 
@@ -796,7 +869,8 @@ async function interactiveMenu() {
         '13': 'grades',
         '14': 'level',
         '15': 'daily_login',
-        '16': 'thanksgiving_lucky_draw'
+        '16': 'thanksgiving_lucky_draw',
+        '17': 'academy_jutsu'
     };
 
     const selectedAction = choiceMap[choice];
@@ -882,7 +956,13 @@ function parseMultiCliArgs(rawArgs) {
 if (require.main === module) {
     (async () => {
         const parsed = parseMultiCliArgs(process.argv.slice(2));
-        if (parsed.action) {
+        if (parsed.action === 'kari' || parsed.action === 'multifarm_kari') {
+            c.enableGracefulStop('menu multi-account');
+            const { runMultiKariFarm } = require('./ns_dummy_farmer.js');
+            const targetUser = parsed.cleanArgs[0] || process.env.NS_USER || '';
+            const targetChar = parsed.cleanArgs[1] || process.env.NS_CHAR_ID || '1';
+            await runMultiKariFarm({ targetUser, targetChar, delaySec: parsed.delaySec });
+        } else if (parsed.action) {
             c.enableGracefulStop('menu multi-account');
             if (parsed.useLoop) {
                 await runBulkLoop(parsed.action, parsed.cleanArgs, parsed.delaySec, parsed.concurrency, {

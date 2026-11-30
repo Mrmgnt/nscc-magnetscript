@@ -111,20 +111,21 @@ echo        10. Cek Daftar Misi ^& Status Selesai (Per Grade)
 echo.
 echo   [ 4 ] MULTI-ACCOUNT ^& TOOLS
 echo        11. Multi-Account ^& Multi-Character Runner (Full Daily Login + Event Loop 15m)
-echo        12. Dummy Farmer (Auto Register/Login Akun ^& Kirim Gift Harian)
+echo        12. Multi-Farm Crystal ^& Heart of Kari (Send Gift + Ask Friend + Claim Mailbox)
 echo        13. Test Local Feed (Multi-Threaded Dev Test)
 echo.
-echo   [ 5 ] INFORMASI ^& KARAKTER
+echo   [ 5 ] INFORMASI, ACADEMY ^& KARAKTER
 echo        14. Cek Status Karakter (Level, XP, Gold, Token, Ujian, Hunting, Heart)
 echo        15. Ganti Karakter Aktif (Pilih karakter lain di akun ini)
 echo        16. Ganti Akun / Logout
 echo        17. Auto Live PvP Duel (pvpduel.txt)
 echo        18. Auto Co-op Cerberus Public Room (1 Akun)
+echo        19. Auto Learn Jutsu Elemen ^& Scheduler [Khusus Akun Non-Emblem]
 echo.
 echo         0. Keluar
 echo ======================================================================
 set "PILIH="
-set /p "PILIH=Pilih menu [0-18]: "
+set /p "PILIH=Pilih menu [0-19]: "
 
 if "%PILIH%"=="1" goto DAILY
 if "%PILIH%"=="2" goto TRAIN
@@ -144,6 +145,7 @@ if "%PILIH%"=="15" goto GANTICHAR
 if "%PILIH%"=="16" goto GANTI
 if "%PILIH%"=="17" goto PVPDUEL
 if "%PILIH%"=="18" goto COOPCERBERUS
+if "%PILIH%"=="19" goto ACADEMYJUTSU
 if "%PILIH%"=="0" goto END
 goto MENU
 
@@ -329,6 +331,7 @@ echo   7. Auto-Loop Wolf Mini-game Saja ^(Bullet habis tunggu 15 menit lalu run 
 echo   8. Auto Draw Lucky Draw ^(Habiskan seluruh Lucky Gatcha Coin^)
 echo     0. Kembali ke Menu Utama
 echo.
+echo   Info: Karakter yang sudah memiliki Pet Ninja Turkey otomatis di-skip pada Auto Event.
 echo   Tips: Tekan [Q] atau [Ctrl+C] kapan saja untuk berhenti ke menu.
 echo.
 set "TG_OPT="
@@ -544,10 +547,43 @@ goto LOGIN
 
 :DUMMYFARMER
 cls
-node ns_dummy_farmer.js
+echo ======================================================================
+echo       MULTI-FARM CRYSTAL OF KARI ^& HEART OF KARI + DUMMY FARMER
+echo                     cc: MagnetScript(Razki)
+echo ======================================================================
+echo   Akun Aktif     : %NS_USER%
+if not "%NS_CHAR_NAME%"=="" (
+  echo   Karakter Aktif : %NS_CHAR_NAME% ^(Level %NS_CHAR_LEVEL% ^| Slot %NS_CHAR_SLOT% ^| ID: %NS_CHAR_ID%^)
+)
+echo ----------------------------------------------------------------------
+echo   - Send Gift Crystal of Kari ^(item635^) ^& Ask Friend + Auto Fulfill
+echo   - Two-Way Heart of Kari ^(item634^) Share ^& Claim Feed Otomatis
+echo   - Auto Re-Login saat server meminta login ulang seusai kirim gift/feed
+echo   - Auto Claim Request Inbox ^& Mailbox ke Karakter Aktif + Laporan Saldo
+echo.
+echo   1. Multi-Farm Crystal ^& Heart of Kari ke Karakter Aktif [RECOMMENDED]
+echo   2. Mode 1 Akun Aktif ^(Send Gift + Ask Friend + Share Heart + Claim Mailbox^)
+echo   3. Auto Claim Mailbox ^& Request Inbox Saja ^(Karakter Aktif^)
+echo   4. Buka Menu Lengkap Dummy Farmer ^(Link Manual / Generator / Status^)
+echo   0. Kembali ke Menu Utama
+echo.
+set "DF_OPT="
+set /p "DF_OPT=Pilih mode [0-4, Enter = 1]: "
+if "%DF_OPT%"=="" set "DF_OPT=1"
+if "%DF_OPT%"=="0" goto MENU
+echo.
+if "%DF_OPT%"=="1" (
+  node ns_dummy_farmer.js kari
+) else if "%DF_OPT%"=="2" (
+  node ns_dummy_farmer.js single
+) else if "%DF_OPT%"=="3" (
+  node ns_dummy_farmer.js claim-inbox
+) else (
+  node ns_dummy_farmer.js
+)
 echo.
 pause
-goto MENU
+goto DUMMYFARMER
 
 :LOCALFEED
 cls
@@ -644,6 +680,42 @@ node ns_pvp_duel.js
 echo.
 pause
 goto MENU
+
+:ACADEMYJUTSU
+cls
+echo ======================================================================
+echo       AUTO LEARN JUTSU ELEMEN ^& SCHEDULER ^(KHUSUS NON-EMBLEM^)
+echo                     cc: MagnetScript(Razki)
+echo ======================================================================
+echo   - Khusus akun Non-Emblem ^(Free User^) — akun Emblem otomatis di-skip.
+echo   - Otomatis mendeteksi elemen karakter ^(Wind/Fire/Lightning/Earth/Water^).
+echo   - Hanya mempelajari jutsu TANPA TOKEN ^(pakai Gold saja^).
+echo   - Prioritas jutsu TERBARU ^(level tertinggi^) sesuai level karakter saat ini.
+echo   - Mode Scheduler otomatis menunggu timer selesai ^(00:00:00^), mengklaim
+echo     jutsu, lalu langsung learn jutsu terbaru berikutnya!
+echo.
+echo   1. Scheduler Auto Learn Jutsu ^(Akun Aktif - Auto Lanjut Saat Selesai^) [RECOMMENDED]
+echo   2. Klaim Jutsu Selesai ^& Mulai Learn Sekarang ^(Akun Aktif - Sekali Jalan^)
+echo   3. Cek Status Elemen, Sisa Waktu Timer ^& Antrean Jutsu ^(Akun Aktif^)
+echo   4. Multi-Akun Non-Emblem ^(accounts.txt^): Scheduler Auto Tunggu ^& Learn Terus
+echo   5. Multi-Akun Non-Emblem ^(accounts.txt^): Klaim ^& Mulai Learn Sekali Jalan
+echo   0. Kembali ke Menu Utama
+echo.
+echo   Tips: Tekan [Q] atau [Ctrl+C] kapan saja untuk berhenti ke menu.
+echo.
+set "AJ_OPT="
+set /p "AJ_OPT=Pilih mode [0-5, Enter = 1]: "
+if "%AJ_OPT%"=="" set "AJ_OPT=1"
+if "%AJ_OPT%"=="0" goto MENU
+echo.
+if "%AJ_OPT%"=="1" node ns_academy_jutsu.js loop
+if "%AJ_OPT%"=="2" node ns_academy_jutsu.js once
+if "%AJ_OPT%"=="3" node ns_academy_jutsu.js status
+if "%AJ_OPT%"=="4" node ns_academy_jutsu.js multi-loop
+if "%AJ_OPT%"=="5" node ns_academy_jutsu.js multi
+echo.
+pause
+goto ACADEMYJUTSU
 
 :END
 if exist ".char_env.bat" del ".char_env.bat" >nul 2>nul

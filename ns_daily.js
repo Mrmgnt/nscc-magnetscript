@@ -168,11 +168,13 @@ async function runFullDailyOnce() {
     const trainRes = await runTrainSession({ mode: 'all', maks: 5, jeda: 3, shared });
     hasil.push([trainTitle, trainRes.exitCode, trainRes.kredit || 0, trainRes.exitCode === 0 ? 'Selesai' : 'Ada kegagalan']);
 
+    let eventSkippedByPet = false;
     if (thanksgivingMode) {
         const eventTitle = 'Thanksgiving Event: ' + thanksgivingMode;
         line('');
         line('################ ' + eventTitle + ' ################');
         const eventRes = await runThanksgivingSession({ mode: thanksgivingMode, shared });
+        if (eventRes.skippedReason === 'ninja_turkey_already_owned') eventSkippedByPet = true;
         hasil.push([eventTitle, eventRes.exitCode, eventRes.kredit || 0, eventRes.summary || '']);
     }
 
@@ -222,7 +224,7 @@ async function runFullDailyOnce() {
     }
     line('');
     line('Catatan: Absen/Kalender/Scratch/Token/TP/SS 1x per hari; Eudemon 3x/room (Emblem) atau 1x/room (Free).');
-    return { ok: hasil.every(h => h[1] === 0), hasil };
+    return { ok: hasil.every(h => h[1] === 0), hasil, eventSkippedByPet };
 }
 
 async function waitIntervalMinutes(minutes) {
@@ -246,6 +248,10 @@ async function waitIntervalMinutes(minutes) {
     let lastDailyDate = getLocalDateStr();
     const firstRun = await runFullDailyOnce();
     if (!loopEvent) {
+        process.exit(firstRun.ok ? 0 : 1);
+    }
+    if (firstRun.eventSkippedByPet) {
+        line('\n[AUTO-LOOP STOP] Karakter sudah memiliki Pet Ninja Turkey — loop event 15 menit tidak dijalankan.');
         process.exit(firstRun.ok ? 0 : 1);
     }
 

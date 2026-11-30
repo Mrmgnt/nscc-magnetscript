@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 
-const { parseStatus, renderParam, isConfigured, loadConfig, parseCliArgs, summarizeBattleReward, parseMaterialCounts, normalizeSkillSet, hasGunBlasting, parseLuckyGatchaItems, checkWerewolfMaterialSpace, summarizeMiniGameRewards, diffMaterialProgress, claimGunBlastingSkill, buildBattleEnemyQueue, formatTime } = require('./ns_thanksgiving.js');
+const { parseStatus, renderParam, isConfigured, loadConfig, parseCliArgs, summarizeBattleReward, parseMaterialCounts, normalizeSkillSet, normalizePetSet, hasGunBlasting, hasNinjaTurkeyPet, parseLuckyGatchaItems, checkWerewolfMaterialSpace, summarizeMiniGameRewards, diffMaterialProgress, claimGunBlastingSkill, buildBattleEnemyQueue, formatTime } = require('./ns_thanksgiving.js');
 const { decodeAmfPacket, parseHttpMessage, dechunkHttpBody } = require('./lib/amf_decoder.js');
 const { readZipEntries, groupRawSessionEntries } = require('./lib/saz_reader.js');
 const { decodeSazFile, decodeJsonlCapture, inspectCryptoParam } = require('./tools/import_thanksgiving_saz.js');
@@ -111,6 +111,7 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(parseStatus({ result: { heart: 0 } }).heart, 0);
 assert.strictEqual(renderParam('{sessionKey}:{enemyId}', { sessionKey: 'key', enemyId: 'enemy1' }), 'key:enemy1');
+assert.strictEqual(renderParam('{#level}', { level: 100 }), 100);
 assert.strictEqual(isConfigured({ service: 'Event.status', params: [] }), true);
 assert.strictEqual(isConfigured({ service: '', params: [] }), false);
 
@@ -130,7 +131,11 @@ assert.strictEqual(cfg.battle.service, 'Thanksgiving2015.startBattle');
 assert.strictEqual(cfg.battle.rewardService, 'ItemDAO.getBossReward');
 assert.strictEqual(cfg.minigame.service, 'Thanksgiving2015.startMiniGame');
 assert.strictEqual(cfg.minigame.finishService, 'Thanksgiving2015.finishMiniGame');
-assert.strictEqual(isConfigured(cfg.luckyGatcha.status), false);
+assert.strictEqual(isConfigured(cfg.luckyGatcha.status), true);
+assert.strictEqual(isConfigured(cfg.luckyGatcha.draw), true);
+assert.strictEqual(cfg.luckyGatcha.status.service, 'Gashapon.returnGashaponPool');
+assert.strictEqual(cfg.luckyGatcha.draw.service, 'Gashapon.playGashapon');
+assert.strictEqual(cfg.luckyGatcha.coinsPerDraw, 2);
 assert.deepStrictEqual(parseCliArgs(['node', 'ns_thanksgiving.js', 'full', '1', '1']), {
     mode: 'full',
     subMode: '1',
@@ -325,12 +330,41 @@ assert.strictEqual(deltaReady.readyForGunBlasting, true);
 assert.ok(normalizeSkillSet(['skill39', '596']).has('skill596'));
 assert.strictEqual(hasGunBlasting({ ownedSkills: new Set(['skill596']) }), true);
 assert.strictEqual(hasGunBlasting({ ownedSkills: new Set(['skill39']) }), false);
+const petsWithTurkey = normalizePetSet([
+    { id: 50901, swfName: 'pig_2', clsName: 'Pig_2', name: 'Inokuchi' },
+    { id: 54736, swfName: 'pet_160', clsName: 'Pet_160', name: 'CustomTurkeyName' }
+]);
+assert.strictEqual(hasNinjaTurkeyPet({ ownedPets: petsWithTurkey }), true);
+const petsWithoutTurkey = normalizePetSet([{ id: 50907, swfName: 'snake_1', clsName: 'Snake_1', name: 'Leiko' }]);
+assert.strictEqual(hasNinjaTurkeyPet({ ownedPets: petsWithoutTurkey }), false);
 assert.deepStrictEqual(
     parseLuckyGatchaItems({ reward: ['item925_2', 'item999_1'], item_name: 'Golden Kunai' }, {
         materialNames: { item925: 'Turkey Coin' },
         luckyGatcha: { itemNames: { item999: 'Secret Scroll' } }
     }),
     ['Turkey Coin x2', 'Secret Scroll', 'Golden Kunai']
+);
+assert.deepStrictEqual(
+    parseLuckyGatchaItems({
+        status: 1,
+        reward: ['wpn_1527'],
+        reward_get: ['wpn_1527'],
+        update_inventory: {
+            showPopup: true,
+            add_item_id: ['wpn1527'],
+            remove_item_id: ['item925', 'item925']
+        },
+        gacha_coin: 8
+    }, cfg),
+    ['Ice and Fire Sword']
+);
+assert.deepStrictEqual(
+    parseLuckyGatchaItems({
+        status: 1,
+        reward: ['token_2200', 'gold_20000', 'xp_15000', 'pet_18', 'hair_479', 'set_1516', 'back_700'],
+        reward_get: ['pet_18', 'hair_479', 'set_1516', 'back_700']
+    }, cfg),
+    ['Pet Hiragi', 'Pilgrim Hat', 'Pilgrim Clothing', 'Shuriken Balloon', '2.200 Token', '20.000 Gold', '15.000 XP']
 );
 
 (async () => {

@@ -76,6 +76,11 @@ function isConfigured(action) {
 
 function renderParam(value, context) {
     if (typeof value !== 'string') return value;
+    const numMatch = value.match(/^\{#([a-zA-Z0-9_]+)\}$/);
+    if (numMatch) {
+        const raw = context[numMatch[1]];
+        return raw === undefined || raw === null || raw === '' ? 0 : Number(raw);
+    }
     return value.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key) => (context[key] === undefined ? '' : String(context[key])));
 }
 
@@ -119,6 +124,7 @@ const MATERIAL_LIMIT_FREE = 20;
 const MATERIAL_LIMIT_EMBLEM = 100;
 const GUN_BLASTING_REQUIREMENTS = { '923': 40, '924': 30 };
 const GUN_BLASTING_SKILL_ID = 'skill596';
+const NINJA_TURKEY_PET_SWF = 'pet_160';
 
 function parseMaterialCounts(raw) {
     const mat = {};
@@ -138,8 +144,42 @@ function normalizeSkillSet(rawSkills) {
     return out;
 }
 
+function normalizePetSet(rawPets) {
+    const out = new Set();
+    for (const p of (Array.isArray(rawPets) ? rawPets : [])) {
+        if (!p) continue;
+        if (typeof p === 'string' || typeof p === 'number') {
+            const s = String(p).trim().toLowerCase();
+            if (s) out.add(s);
+            continue;
+        }
+        for (const field of [p.swfName, p.clsName, p.pet_id, p.petId]) {
+            const v = String(field || '').trim().toLowerCase();
+            if (v) {
+                out.add(v);
+                out.add(v.replace('_', ''));
+            }
+        }
+        if (typeof p.id === 'string' && /^pet_?\d+$/i.test(p.id.trim())) {
+            const v = p.id.trim().toLowerCase();
+            out.add(v);
+            out.add(v.replace('_', ''));
+        }
+        if (String(p.name || '').trim().toLowerCase() === 'ninja turkey') {
+            out.add(NINJA_TURKEY_PET_SWF);
+            out.add('pet160');
+        }
+    }
+    return out;
+}
+
 function hasGunBlasting(context) {
     return Boolean(context && context.ownedSkills && context.ownedSkills.has(GUN_BLASTING_SKILL_ID));
+}
+
+function hasNinjaTurkeyPet(context) {
+    if (!context || !context.ownedPets) return false;
+    return context.ownedPets.has(NINJA_TURKEY_PET_SWF) || context.ownedPets.has('pet160');
 }
 
 function checkWerewolfMaterialSpace(context) {
@@ -215,10 +255,13 @@ async function getContext(user, pass, slotOrId, options = {}) {
     const context = {
         sessionKey: session.sessionKey,
         token: session.token || '',
+        playerId: session.playerId !== undefined ? String(session.playerId) : '',
+        username: String(session.username || user || ''),
         accountType: Number(session.accountType) || 1,
         materialMaxSlots: Number(session.accountType) === 2 ? MATERIAL_LIMIT_EMBLEM : MATERIAL_LIMIT_FREE,
         materialKinds: 0,
         ownedSkills: new Set(),
+        ownedPets: new Set(),
         charId,
         charName,
         level,
@@ -244,16 +287,23 @@ async function getContext(user, pass, slotOrId, options = {}) {
     if (chRes.session && chRes.session.sessionKey) {
         context.sessionKey = chRes.session.sessionKey;
         context.token = chRes.session.token || context.token;
+        if (chRes.session.playerId !== undefined) context.playerId = String(chRes.session.playerId);
+        if (chRes.session.username) context.username = String(chRes.session.username);
     }
     context.gk = chRes.gk;
     context.level = Number(chRes.result.character_level) || level;
     context.materialsInitial = parseMaterialCounts(chRes.result.character_material);
     context.materialKinds = Object.keys(context.materialsInitial).length;
-    context.ownedSkills = normalizeSkillSet(chRes.result.character_skills);
+    const combinedSkills = [
+        ...(Array.isArray(chRes.result.character_skill) ? chRes.result.character_skill : []),
+        ...(Array.isArray(chRes.result.character_skills) ? chRes.result.character_skills : [])
+    ];
+    context.ownedSkills = normalizeSkillSet(combinedSkills);
 
     const exRes = await c.getExtraDataWithRetry(context.sessionKey, charId, context.token, context.gk, 3);
-    if (exRes.ok && exRes.result && exRes.result.z9t) {
-        context.ivg = String(exRes.result.z9t);
+    if (exRes.ok && exRes.result) {
+        if (exRes.result.z9t) context.ivg = String(exRes.result.z9t);
+        context.ownedPets = normalizePetSet(exRes.result.player_pet);
     }
 
     return context;
@@ -620,71 +670,206 @@ async function runMiniGame(context, config = loadConfig(), options = {}) {
     return { minigames, werewolves: minigames, status, rewards, ...dropSummary, inventoryCheck, skillClaim };
 }
 
+function parseLuckyGatchaToken(rawValue, names = {}, allowUnknownFallback = false) {
+    const raw = String(rawValue || '').trim();
+    if (!raw) return null;
+
+    const curMatch = raw.match(/^(token|gold|xp)_?(\d+)$/i);
+    if (curMatch) {
+        const curKind = curMatch[1].toLowerCase();
+        const amount = Number(curMatch[2]) || 0;
+        const override = names[`${curKind}_${curMatch[2]}`] || names[`${curKind}${curMatch[2]}`];
+        if (override) return { key: `${curKind}:${amount}`, label: override };
+        const unit = curKind === 'xp' ? 'XP' : (curKind === 'gold' ? 'Gold' : 'Token');
+        return { key: `${curKind}:${amount}`, label: `${amount.toLocaleString('id-ID')} ${unit}` };
+    }
+
+    const match = raw.match(/^(item|skill|wpn|back|set|hair|pet)_?(\d+)(?:_(\d+))?$/i);
+    if (!match) return null;
+    const prefix = match[1].toLowerCase();
+    const num = match[2];
+    const id = prefix + num;
+    const rawId = `${prefix}_${num}`;
+    const quantity = Number(match[3]) || 1;
+    const name = names[id] || names[rawId] || (allowUnknownFallback ? id : null);
+    if (!name) return null;
+    return {
+        key: `${id}:${quantity}`,
+        label: quantity > 1 ? `${name} x${quantity}` : name
+    };
+}
+
 function parseLuckyGatchaItems(body, config = {}) {
+    if (!body || typeof body !== 'object') return [];
     const names = { ...(config.materialNames || {}), ...((config.luckyGatcha && config.luckyGatcha.itemNames) || {}) };
     const found = [];
     const seen = new Set();
-    const visit = value => {
+    const pushItem = (key, label) => {
+        if (label && !seen.has(key)) {
+            seen.add(key);
+            found.push(label);
+        }
+    };
+
+    const explicitSources = [];
+    if (Array.isArray(body.reward_get) && body.reward_get.length) {
+        explicitSources.push(...body.reward_get);
+        if (Array.isArray(body.reward)) {
+            for (const entry of body.reward) {
+                if (/^(token|gold|xp)_?\d+$/i.test(String(entry))) explicitSources.push(entry);
+            }
+        }
+    } else if (Array.isArray(body.reward) && body.reward.length) {
+        explicitSources.push(...body.reward);
+    } else if (body.update_inventory && Array.isArray(body.update_inventory.add_item_id) && body.update_inventory.add_item_id.length) {
+        explicitSources.push(...body.update_inventory.add_item_id);
+    }
+
+    if (explicitSources.length) {
+        for (const entry of explicitSources) {
+            const parsed = parseLuckyGatchaToken(entry, names, true);
+            if (parsed) pushItem(parsed.key, parsed.label);
+        }
+    }
+
+    const visit = (value, scanTokens) => {
         if (!value) return;
-        if (Array.isArray(value)) return value.forEach(visit);
+        if (Array.isArray(value)) return value.forEach(v => visit(v, scanTokens));
         if (typeof value !== 'object') {
-            const raw = String(value);
-            const match = raw.match(/^(item|skill)(\d+)(?:_(\d+))?$/i);
-            if (!match) return;
-            const id = match[1].toLowerCase() + match[2];
-            const quantity = Number(match[3]) || 1;
-            const name = names[id];
-            if (!name) return;
-            const key = `${id}:${quantity}`;
-            if (!seen.has(key)) { seen.add(key); found.push(quantity > 1 ? `${name} x${quantity}` : name); }
+            if (!scanTokens) return;
+            const parsed = parseLuckyGatchaToken(value, names, false);
+            if (parsed) pushItem(parsed.key, parsed.label);
             return;
         }
         for (const [key, child] of Object.entries(value)) {
+            if (/^(remove_item_id|remove_pet_data|reward_item_list|new_item|special_item|rates)$/i.test(key)) continue;
             if (/^(name|item_name|itemName|reward_name|rewardName|display_name|displayName)$/i.test(key) && typeof child === 'string') {
                 const label = child.trim();
-                if (label && !seen.has('name:' + label)) { seen.add('name:' + label); found.push(label); }
-            } else visit(child);
+                if (label) pushItem('name:' + label, label);
+            } else {
+                visit(child, scanTokens);
+            }
         }
     };
-    visit(body);
+    visit(body, explicitSources.length === 0);
     return found;
+}
+
+function summarizeItemCounts(items = []) {
+    const counts = {};
+    for (const label of items) {
+        const m = String(label).match(/^(.*)\s+x(\d+)$/);
+        if (m) {
+            counts[m[1]] = (counts[m[1]] || 0) + (Number(m[2]) || 1);
+        } else if (label) {
+            counts[label] = (counts[label] || 0) + 1;
+        }
+    }
+    return counts;
 }
 
 async function runLuckyGatcha(context, config = loadConfig(), options = {}) {
     const gatcha = config.luckyGatcha;
     if (!gatcha || !isConfigured(gatcha.status) || !isConfigured(gatcha.draw)) {
+        line('  [SKIP] Protokol Lucky Draw belum dikonfigurasi di thanksgiving_event_config.json.');
         return { draws: 0, items: [], skippedReason: 'lucky_gatcha_protocol_not_configured' };
     }
     const coinKeys = Array.isArray(gatcha.coinKeys) && gatcha.coinKeys.length
         ? gatcha.coinKeys
-        : ['remain_coin', 'remaining_coin', 'coin', 'coins', 'turkey_coin'];
-    const readCoins = body => Math.max(0, findNumber(body && (body.result || body), coinKeys) || 0);
+        : ['gacha_coin', 'remain_coin', 'remaining_coin', 'coin', 'coins', 'turkey_coin'];
+    const coinsPerDraw = Math.max(1, Number(gatcha.coinsPerDraw) || 2);
+    const drawType = String(gatcha.drawType || 'coin');
+    const drawCount = Math.max(1, Number(gatcha.drawCount) || 1);
+    const interDelayMs = options.interDelayMs !== undefined ? options.interDelayMs : Number(gatcha.interDelayMs ?? 600);
+    const readCoinsRaw = body => findNumber(body && (body.result || body), coinKeys);
+    const readCoins = (body, fallback = 0) => {
+        const val = readCoinsRaw(body);
+        return val !== null ? Math.max(0, val) : Math.max(0, fallback);
+    };
+
     const status = await callAction(gatcha.status, context);
     if (!status || status.fault || !status.body || Number(status.body.status) !== 1) {
         throw new Error('Status Lucky Gatcha gagal: ' + JSON.stringify((status && status.body) || 'empty'));
     }
-    let coins = readCoins(status.body);
-    const maxDraws = Math.min(coins, Math.max(0, Number(options.maxLuckyDraws ?? gatcha.maxDraws ?? coins)));
+
+    const fallbackMatCoins = Number(context && context.materialsInitial && context.materialsInitial['925']) || 0;
+    let coins = readCoins(status.body, fallbackMatCoins);
+    const coinsInitial = coins;
+    const possibleDraws = Math.floor(coins / coinsPerDraw);
+    const explicitMax = options.maxLuckyDraws ?? gatcha.maxDraws;
+    const maxDraws = explicitMax !== undefined && explicitMax !== null
+        ? Math.min(possibleDraws, Math.max(0, Number(explicitMax)))
+        : possibleDraws;
+
+    if (maxDraws <= 0) {
+        line(`  └─ Lucky Draw : ${coins} Turkey Coin tersedia (butuh ${coinsPerDraw} coin/draw) — dilewati.`);
+        return {
+            draws: 0,
+            coinsInitial,
+            coinsSpent: 0,
+            coinsRemaining: coins,
+            coinsPerDraw,
+            items: [],
+            itemSummary: {}
+        };
+    }
+
     const items = [];
     let draws = 0;
-    line(`Lucky Gatcha: ${coins} coin tersedia. Draw sampai habis.`);
-    while (draws < maxDraws && coins > 0) {
-        const response = await callAction(gatcha.draw, { ...context, drawIndex: draws + 1, coins });
+    line(`  ├─ Lucky Draw : ${coins} Turkey Coin tersedia (${coinsPerDraw} coin/draw -> target ${maxDraws}x draw)`);
+
+    while (draws < maxDraws && coins >= coinsPerDraw) {
+        const drawHash = c.getHash(context.sessionKey, `${drawType}${drawCount}${drawCount}`);
+        const drawCtx = {
+            ...context,
+            drawIndex: draws + 1,
+            coins,
+            drawType,
+            drawCount,
+            drawHash,
+            username: context.username || context.charName || '',
+            playerId: context.playerId || ''
+        };
+        const response = await callAction(gatcha.draw, drawCtx);
         if (!response || response.fault || !response.body || Number(response.body.status) !== 1) {
-            throw new Error('Lucky Gatcha draw #' + (draws + 1) + ' gagal: ' + JSON.stringify((response && response.body) || 'empty'));
+            const errMsg = String(
+                (response && response.body && (response.body.error || response.body.message || response.body.result)) ||
+                JSON.stringify((response && response.body) || 'empty')
+            );
+            line(`  ├─ [STOP] Draw #${draws + 1} berhenti: ${errMsg}`);
+            if (draws === 0 && !/not enough|inventory|coin|ticket/i.test(errMsg)) {
+                throw new Error('Lucky Gatcha draw #1 gagal: ' + errMsg);
+            }
+            break;
         }
         draws++;
         const won = parseLuckyGatchaItems(response.body, config);
+        const rawCodes = Array.isArray(response.body.reward_get) && response.body.reward_get.length
+            ? response.body.reward_get
+            : (Array.isArray(response.body.reward) ? response.body.reward : []);
         items.push(...won);
-        coins = readCoins(response.body);
-        line(`  [Lucky Gatcha #${draws}] ${won.length ? won.join(', ') : 'Nama hadiah tidak ada di respons/config'}`);
-        if (coins <= 0) {
+
+        const nextCoins = readCoinsRaw(response.body);
+        coins = nextCoins !== null ? Math.max(0, nextCoins) : Math.max(0, coins - coinsPerDraw);
+        if (nextCoins === null && coins <= 0) {
             const refreshed = await callAction(gatcha.status, context);
-            if (refreshed && refreshed.body && Number(refreshed.body.status) === 1) coins = readCoins(refreshed.body);
+            if (refreshed && refreshed.body && Number(refreshed.body.status) === 1) coins = readCoins(refreshed.body, 0);
+        }
+
+        const codeInfo = rawCodes.length ? ` (${rawCodes.join(', ')})` : '';
+        const padIdx = String(draws).padStart(String(maxDraws).length, ' ');
+        line(`  │   [${padIdx}/${maxDraws}] ${won.length ? won.join(', ') : '(tidak terdeteksi)'}${codeInfo} | Sisa Coin: ${coins}`);
+
+        if (draws < maxDraws && coins >= coinsPerDraw && interDelayMs > 0) {
+            await sleep(interDelayMs);
         }
     }
-    line(`  [Lucky Gatcha] Daftar hadiah (${items.length}): ${items.length ? items.join(', ') : '-'}`);
-    return { draws, items, coinsRemaining: coins };
+
+    const itemSummary = summarizeItemCounts(items);
+    const summaryText = Object.entries(itemSummary).map(([k, n]) => (n > 1 ? `${k} x${n}` : k)).join(', ');
+    const coinsSpent = Math.max(0, coinsInitial - coins);
+    line(`  └─ [Ringkasan Lucky Draw] ${draws}x Draw (-${coinsSpent} coin, Sisa: ${coins}) | Hadiah: ${summaryText || '-'}`);
+    return { draws, coinsInitial, coinsSpent, coinsRemaining: coins, coinsPerDraw, items, itemSummary };
 }
 
 function appendReport(entry) {
@@ -697,19 +882,41 @@ function appendReport(entry) {
 async function runForAccount(user, pass, slotOrId, mode, config = loadConfig(), options = {}) {
     const startedAt = new Date().toISOString();
     try {
-        const needCharData = ['battle', 'minigame', 'werewolf', 'full'].includes(mode);
+        const needCharData = ['status', 'battle', 'minigame', 'werewolf', 'lucky-draw', 'lucky-gatcha', 'full'].includes(mode);
         const context = (options && options.context) || await getContext(user, pass, slotOrId, { loadCharacterData: needCharData });
-        line(`Akun: ${user} | Karakter: ${context.charName} (Lv.${context.level}, ID: ${context.charId})`);
+        const accBadge = Number(context.accountType) === 2 ? 'EMBLEM' : 'FREE';
+        line(`Akun: ${user} [${accBadge}] | Karakter: ${context.charName} (Lv.${context.level} | ID: ${context.charId})`);
+
+        const isAutoEventMode = ['battle', 'minigame', 'werewolf', 'full'].includes(mode);
+        if (isAutoEventMode && hasNinjaTurkeyPet(context) && !options.force) {
+            line('  └─ [SKIP] Auto Event dilewati — karakter sudah memiliki Pet Ninja Turkey (pet_160).');
+            const skippedRes = {
+                skipped: true,
+                skippedReason: 'ninja_turkey_already_owned',
+                battles: 0,
+                minigames: 0,
+                draws: 0
+            };
+            const entry = { ok: true, startedAt, endedAt: new Date().toISOString(), user, charId: context.charId, charName: context.charName, mode, result: skippedRes };
+            appendReport(entry);
+            return entry;
+        }
 
         let result;
         if (mode === 'status') {
             result = await getStatus(context, config);
+            result.hasNinjaTurkey = hasNinjaTurkeyPet(context);
+            result.hasGunBlasting = hasGunBlasting(context);
+            result.turkeyCoins = Number(context.materialsInitial && context.materialsInitial['925']) || 0;
         } else if (mode === 'battle') {
             result = await runBattle(context, config, options);
         } else if (mode === 'minigame' || mode === 'werewolf') {
             result = await runMiniGame(context, config, options);
         } else if (mode === 'lucky-draw' || mode === 'lucky-gatcha') {
-            result = await runLuckyGatcha(context, config, options);
+            const maxLuckyDraws = options.maxLuckyDraws !== undefined && options.maxLuckyDraws !== null
+                ? options.maxLuckyDraws
+                : options.maxBattles;
+            result = await runLuckyGatcha(context, config, { ...options, maxLuckyDraws });
         } else if (mode === 'full') {
             const battle = await runBattle(context, config, options);
             const luckyGatcha = await runLuckyGatcha(context, config, options);
@@ -742,15 +949,23 @@ async function runThanksgivingSession(opts = {}) {
     const config = opts.config || loadConfig();
     let context = null;
     if (shared && shared.s && shared.charId && shared.st) {
-        const mats = parseMaterialCounts(shared.st.raw && shared.st.raw.character_material);
+        const rawChar = shared.st.raw || {};
+        const mats = parseMaterialCounts(rawChar.character_material);
         const accType = Number(shared.s.accountType) || 1;
+        const combinedSkills = [
+            ...(Array.isArray(rawChar.character_skill) ? rawChar.character_skill : []),
+            ...(Array.isArray(rawChar.character_skills) ? rawChar.character_skills : [])
+        ];
         context = {
             sessionKey: shared.s.sessionKey,
             token: shared.s.token || '',
+            playerId: shared.s.playerId !== undefined ? String(shared.s.playerId) : '',
+            username: String(shared.s.username || user || ''),
             accountType: accType,
             materialMaxSlots: accType === 2 ? MATERIAL_LIMIT_EMBLEM : MATERIAL_LIMIT_FREE,
             materialKinds: Object.keys(mats).length,
-            ownedSkills: normalizeSkillSet(shared.st.raw && shared.st.raw.character_skills),
+            ownedSkills: normalizeSkillSet(combinedSkills),
+            ownedPets: normalizePetSet(shared.ex && shared.ex.player_pet),
             charId: String(shared.charId),
             charName: (shared.row && shared.row[1]) || 'Ninja',
             level: Number(shared.st.level) || 1,
@@ -765,6 +980,7 @@ async function runThanksgivingSession(opts = {}) {
     const entry = await runForAccount(user, pass, slot, mode, config, {
         maxBattles: opts.maxBattles,
         maxMiniGames: opts.maxMiniGames,
+        maxLuckyDraws: opts.maxLuckyDraws,
         enemyId: opts.enemyId,
         force: opts.force,
         context
@@ -774,8 +990,22 @@ async function runThanksgivingSession(opts = {}) {
     }
 
     const r = entry.result || {};
+    if (r.skippedReason === 'ninja_turkey_already_owned') {
+        return {
+            exitCode: 0,
+            skipped: true,
+            skippedReason: r.skippedReason,
+            battles: 0,
+            minigames: 0,
+            draws: 0,
+            kredit: 0,
+            summary: 'SKIP: Sudah punya Pet Ninja Turkey'
+        };
+    }
+
     const battles = r.battles ?? (r.battle && r.battle.battles) ?? 0;
     const minigames = r.minigames ?? (r.minigame && r.minigame.minigames) ?? 0;
+    const draws = r.draws ?? (r.luckyGatcha && r.luckyGatcha.draws) ?? 0;
     const mgDrops = (r.minigame && r.minigame.dropCounts) || r.dropCounts || {};
     const d923 = Number(mgDrops.item923) || 0;
     const d924 = Number(mgDrops.item924) || 0;
@@ -783,12 +1013,14 @@ async function runThanksgivingSession(opts = {}) {
     const dropDetail = skipReason === 'material_inventory_full'
         ? ' (slot material penuh)'
         : ((d923 || d924) ? ` (Wolf Teeth +${d923}, Gunpowder +${d924})` : '');
+    const drawSummaryPart = draws > 0 ? ` | Lucky Draw ${draws}x` : '';
     return {
         exitCode: 0,
         battles,
         minigames,
-        kredit: battles + minigames,
-        summary: `Battle ${battles}x | Werewolf ${minigames}x${dropDetail}`
+        draws,
+        kredit: battles + minigames + draws,
+        summary: `Battle ${battles}x | Werewolf ${minigames}x${dropDetail}${drawSummaryPart}`
     };
 }
 
@@ -863,9 +1095,15 @@ async function runSchedulerLoop(user, pass, slotOrId, subMode = 'full', config =
         line(`=== THANKSGIVING AUTO-LOOP PUTARAN #${cycle} (${targetMode}) ===`);
         const entry = await runForAccount(user, pass, slotOrId, targetMode, config, options);
         if (entry.ok && entry.result) {
+            if (entry.result.skippedReason === 'ninja_turkey_already_owned') {
+                line('[SCHEDULER STOP] Karakter sudah memiliki Pet Ninja Turkey — auto-loop dihentikan.');
+                break;
+            }
             const bCount = entry.result.battles ?? (entry.result.battle && entry.result.battle.battles) ?? 0;
             const mCount = entry.result.minigames ?? (entry.result.minigame && entry.result.minigame.minigames) ?? 0;
-            line(`[PUTARAN #${cycle} SELESAI] Battle: ${bCount}x | Werewolf Mini-game: ${mCount}x`);
+            const dCount = entry.result.draws ?? (entry.result.luckyGatcha && entry.result.luckyGatcha.draws) ?? 0;
+            const drawPart = dCount > 0 ? ` | Lucky Draw: ${dCount}x` : '';
+            line(`[PUTARAN #${cycle} SELESAI] Battle: ${bCount}x | Werewolf Mini-game: ${mCount}x${drawPart}`);
         } else if (!entry.ok) {
             line(`[PUTARAN #${cycle} PERINGATAN] ${entry.error || 'Gagal menjalankan putaran ini'}`);
         }
@@ -921,15 +1159,28 @@ async function main() {
 
     if (mode === 'status') {
         const s = result.result;
+        const turkeyCoins = Number(s.turkeyCoins) || 0;
         console.log('\n======================================================================');
         console.log('                  STATUS EVENT THANKSGIVING 2026');
         console.log('======================================================================');
-        console.log(` Karakter       : ${result.charName} (${result.charId})`);
-        console.log(` Battle Heart   : ${s.heart}/${s.heartMax} (Refill: ${formatTime(s.battleRefillRemain)})`);
-        console.log(` Werewolf Bullet: ${s.ammo}/${s.bulletMax} (Refill: ${formatTime(s.miniGameRefillRemain)})`);
+        console.log(` Karakter         : ${result.charName} (${result.charId})`);
+        console.log(` Pet Ninja Turkey : ${s.hasNinjaTurkey ? 'SUDAH DIMILIKI (Auto Event di-skip)' : 'BELUM DIMILIKI'}`);
+        console.log(` Gun Blasting     : ${s.hasGunBlasting ? 'SUDAH DIMILIKI' : 'BELUM DIMILIKI'}`);
+        console.log(` Battle Heart     : ${s.heart}/${s.heartMax} (Refill: ${formatTime(s.battleRefillRemain)})`);
+        console.log(` Werewolf Bullet  : ${s.ammo}/${s.bulletMax} (Refill: ${formatTime(s.miniGameRefillRemain)})`);
+        console.log(` Turkey Coin      : ${turkeyCoins} coin (${Math.floor(turkeyCoins / 2)}x Lucky Draw tersedia)`);
         console.log('======================================================================\n');
-    } else {
-        console.log(JSON.stringify({ ok: true, mode, charName: result.charName, battles: result.result.battles ?? result.result.battle?.battles ?? 0, minigames: result.result.minigames ?? result.result.minigame?.minigames ?? 0 }, null, 2));
+    } else if (process.argv.includes('--json')) {
+        console.log(JSON.stringify({ ok: true, mode, charName: result.charName, result: result.result }, null, 2));
+    } else if (mode !== 'lucky-draw' && mode !== 'lucky-gatcha') {
+        const r = result.result || {};
+        if (!r.skipped) {
+            const bCount = r.battles ?? (r.battle && r.battle.battles) ?? 0;
+            const mCount = r.minigames ?? (r.minigame && r.minigame.minigames) ?? 0;
+            const g = r.luckyGatcha;
+            const dPart = g && g.draws > 0 ? ` | Lucky Draw: ${g.draws}x` : '';
+            line(`  └─ [Ringkasan Event] Battle: ${bCount}x | Werewolf: ${mCount}x${dPart}`);
+        }
     }
 }
 
@@ -955,11 +1206,13 @@ module.exports = {
     summarizeBattleReward,
     parseMaterialCounts,
     normalizeSkillSet,
+    normalizePetSet,
     checkWerewolfMaterialSpace,
     summarizeMiniGameRewards,
     diffMaterialProgress,
     claimGunBlastingSkill,
     hasGunBlasting,
+    hasNinjaTurkeyPet,
     parseLuckyGatchaItems,
     runLuckyGatcha,
     buildBattleEnemyQueue,
