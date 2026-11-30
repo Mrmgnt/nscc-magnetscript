@@ -105,7 +105,7 @@
         "sourceType": "data_image"
       }
     ],
-    "target": null,
+    "target": "sanbi",
     "challengeKeys": [
       "type",
       "challenge_id",
@@ -117,7 +117,8 @@
       "tiles",
       "prompt",
       "hmac"
-    ]
+    ],
+    "targetMatch": "prompt_signature"
   },
   "nscc": {
     "schemaVersion": 1,
@@ -129,8 +130,15 @@
       "grid_unknown_1795939811643.png"
     ],
     "status": "failed",
+    "captcha": {
+      "type": "grid_color",
+      "promptImage": "grid_unknown_1795939811637_prompt.png",
+      "promptSignature": "f6ede48bf90685300b5aaeb1f9b8e90c8c6f13ec363b4723fee1418aabc82e36",
+      "target": "sanbi",
+      "tileCount": 9
+    },
     "review": {
-      "state": "pending"
+      "state": "needs_tile_templates"
     }
   }
 }

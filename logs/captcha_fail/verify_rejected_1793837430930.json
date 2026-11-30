@@ -43,6 +43,17 @@
       "verify_rejected_1793837430935.png"
     ],
     "status": "rejected",
+    "captcha": {
+      "type": "slider",
+      "promptImage": null,
+      "promptSignature": null,
+      "target": {
+        "x": 38,
+        "y": 0,
+        "score": 81.54241645336151
+      },
+      "tileCount": null
+    },
     "review": {
       "state": "pending"
     }

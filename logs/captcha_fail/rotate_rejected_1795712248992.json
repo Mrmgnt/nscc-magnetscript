@@ -24,6 +24,13 @@
       "rotate_rejected_1795712248997.png"
     ],
     "status": "rejected",
+    "captcha": {
+      "type": "rotate",
+      "promptImage": null,
+      "promptSignature": null,
+      "target": 150,
+      "tileCount": null
+    },
     "review": {
       "state": "pending"
     }

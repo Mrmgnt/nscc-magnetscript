@@ -53,5 +53,54 @@
       "x": 204.4000244140625,
       "y": 0
     }
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795945748111",
+    "artifactPrefix": "verify_rejected_1795945748111",
+    "artifacts": [
+      "verify_rejected_1795945748111.json",
+      "verify_rejected_1795945748111_background.png",
+      "verify_rejected_1795945748111_piece.png",
+      "verify_rejected_1795945748111_prompt.png",
+      "verify_rejected_1795945748117.png"
+    ],
+    "status": "rejected",
+    "captcha": {
+      "type": "slider",
+      "promptImage": "verify_rejected_1795945748111_prompt.png",
+      "promptSignature": "0ef51450d899361c5c73112ee6a0e6d87f6b8650b035394337196ebeb6fb64a0",
+      "target": {
+        "x": 295,
+        "y": 0,
+        "score": 144.7769696969697,
+        "borderMismatch": 105.79,
+        "histScore": 0.52,
+        "candidates": [
+          {
+            "x": 143,
+            "score": 130.69681818181817,
+            "borderMismatch": 67.08,
+            "histScore": 0.848,
+            "boundary": 35299,
+            "pattern": 0.0632,
+            "checker": 0.0004
+          },
+          {
+            "x": 295,
+            "score": 144.7769696969697,
+            "borderMismatch": 105.79,
+            "histScore": 0.52,
+            "boundary": 27754,
+            "pattern": 0,
+            "checker": 0
+          }
+        ]
+      },
+      "tileCount": null
+    },
+    "review": {
+      "state": "pending"
+    }
   }
 }

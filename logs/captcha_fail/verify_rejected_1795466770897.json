@@ -74,6 +74,48 @@
       "verify_rejected_1795466770902.png"
     ],
     "status": "rejected",
+    "captcha": {
+      "type": "slider",
+      "promptImage": null,
+      "promptSignature": null,
+      "target": {
+        "x": 174,
+        "y": 0,
+        "score": 83.3389393939394,
+        "borderMismatch": 41.61,
+        "histScore": 0.556,
+        "candidates": [
+          {
+            "x": 45,
+            "score": 160.40621212121215,
+            "borderMismatch": 87.69,
+            "histScore": 0.97,
+            "boundary": 57981,
+            "pattern": 14.5136,
+            "checker": 0.2112
+          },
+          {
+            "x": 174,
+            "score": 83.3389393939394,
+            "borderMismatch": 41.61,
+            "histScore": 0.556,
+            "boundary": 73877,
+            "pattern": 35.0692,
+            "checker": 0.892
+          },
+          {
+            "x": 298,
+            "score": 90.14681818181819,
+            "borderMismatch": 49.27,
+            "histScore": 0.545,
+            "boundary": 60773,
+            "pattern": 31.7424,
+            "checker": 0.5664
+          }
+        ]
+      },
+      "tileCount": null
+    },
     "review": {
       "state": "pending"
     }

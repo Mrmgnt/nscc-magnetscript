@@ -92,6 +92,66 @@
       "verify_rejected_1795928302673.png"
     ],
     "status": "rejected",
+    "captcha": {
+      "type": "slider",
+      "promptImage": null,
+      "promptSignature": null,
+      "target": {
+        "x": 228,
+        "y": 0,
+        "score": 111.40378787878788,
+        "borderMismatch": 72.64,
+        "histScore": 0.517,
+        "candidates": [
+          {
+            "x": 15,
+            "score": 167.64515151515153,
+            "borderMismatch": 102.64,
+            "histScore": 0.867,
+            "boundary": 18501,
+            "pattern": 11.2232,
+            "checker": 0.4548
+          },
+          {
+            "x": 150,
+            "score": 112.07666666666667,
+            "borderMismatch": 73.86,
+            "histScore": 0.51,
+            "boundary": 43163,
+            "pattern": 0,
+            "checker": 0
+          },
+          {
+            "x": 178,
+            "score": 179.90030303030304,
+            "borderMismatch": 97.42,
+            "histScore": 1.1,
+            "boundary": 18402,
+            "pattern": 7.1192,
+            "checker": 0.2152
+          },
+          {
+            "x": 228,
+            "score": 111.40378787878788,
+            "borderMismatch": 72.64,
+            "histScore": 0.517,
+            "boundary": 43494,
+            "pattern": 0,
+            "checker": 0
+          },
+          {
+            "x": 284,
+            "score": 153.64075757575756,
+            "borderMismatch": 97.91,
+            "histScore": 0.743,
+            "boundary": 18614,
+            "pattern": 13.8416,
+            "checker": 0.4452
+          }
+        ]
+      },
+      "tileCount": null
+    },
     "review": {
       "state": "pending"
     }

@@ -105,7 +105,7 @@
         "sourceType": "data_image"
       }
     ],
-    "target": null,
+    "target": "gekko",
     "challengeKeys": [
       "type",
       "challenge_id",
@@ -117,6 +117,28 @@
       "tiles",
       "prompt",
       "hmac"
-    ]
+    ],
+    "targetMatch": "prompt_signature"
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795942943520",
+    "artifactPrefix": "grid_unknown_1795942943520",
+    "artifacts": [
+      "grid_unknown_1795942943520.json",
+      "grid_unknown_1795942943520_prompt.png",
+      "grid_unknown_1795942943525.png"
+    ],
+    "status": "failed",
+    "captcha": {
+      "type": "grid_color",
+      "promptImage": "grid_unknown_1795942943520_prompt.png",
+      "promptSignature": "b7323282a6650ad31c51fceb938d8aa1d5174a89f605aababdf30e343b591422",
+      "target": "gekko",
+      "tileCount": 9
+    },
+    "review": {
+      "state": "needs_tile_templates"
+    }
   }
 }

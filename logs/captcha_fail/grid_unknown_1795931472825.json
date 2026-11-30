@@ -76,6 +76,13 @@
       "grid_unknown_1795931472828.png"
     ],
     "status": "failed",
+    "captcha": {
+      "type": "grid_color",
+      "promptImage": null,
+      "promptSignature": null,
+      "target": null,
+      "tileCount": 9
+    },
     "review": {
       "state": "pending"
     }

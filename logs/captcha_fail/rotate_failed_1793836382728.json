@@ -52,6 +52,13 @@
       "rotate_failed_1793836382733.png"
     ],
     "status": "failed",
+    "captcha": {
+      "type": "rotate",
+      "promptImage": null,
+      "promptSignature": null,
+      "target": 300,
+      "tileCount": null
+    },
     "review": {
       "state": "pending"
     }

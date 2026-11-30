@@ -105,7 +105,7 @@
         "sourceType": "data_image"
       }
     ],
-    "target": null,
+    "target": "kazuya",
     "challengeKeys": [
       "type",
       "challenge_id",
@@ -117,6 +117,28 @@
       "tiles",
       "prompt",
       "hmac"
-    ]
+    ],
+    "targetMatch": "prompt_signature"
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795948703439",
+    "artifactPrefix": "grid_unknown_1795948703439",
+    "artifacts": [
+      "grid_unknown_1795948703439.json",
+      "grid_unknown_1795948703439_prompt.png",
+      "grid_unknown_1795948703444.png"
+    ],
+    "status": "failed",
+    "captcha": {
+      "type": "grid_color",
+      "promptImage": "grid_unknown_1795948703439_prompt.png",
+      "promptSignature": "44ba570b1326d852526b738940eddbc58a1bb0c0aa66bc984e949813c153d709",
+      "target": "kazuya",
+      "tileCount": 9
+    },
+    "review": {
+      "state": "needs_tile_templates"
+    }
   }
 }

@@ -53,6 +53,21 @@ function sanitizeGridTiles(data) {
     return changed;
 }
 
+function loadGridPromptTargets() {
+    try {
+        const labels = JSON.parse(fs.readFileSync(path.join(LOGS_DIR, LABELS_FILE), 'utf8'));
+        const signatures = labels.grid_select && labels.grid_select.promptSignatures;
+        if (!signatures || typeof signatures !== 'object') return {};
+        const targets = {};
+        for (const [target, values] of Object.entries(signatures)) {
+            for (const signature of Array.isArray(values) ? values : []) targets[String(signature)] = target;
+        }
+        return targets;
+    } catch (_) {
+        return {};
+    }
+}
+
 function normalizeArtifact(file, files, check) {
     const fullPath = path.join(LOGS_DIR, file);
     let data;
@@ -60,6 +75,7 @@ function normalizeArtifact(file, files, check) {
     const prefix = artifactPrefix(file);
     const stamp = artifactTimestamp(file);
     const tilesChanged = sanitizeGridTiles(data);
+    const promptTargets = loadGridPromptTargets();
     let promptImage = null;
     let promptUnavailable = false;
     if (data.details && typeof data.details.prompt === 'string') {
@@ -81,13 +97,33 @@ function normalizeArtifact(file, files, check) {
     const artifacts = files.filter(name => fs.existsSync(path.join(LOGS_DIR, name)) && (name === file || name.startsWith(prefix + '_') || (name.endsWith('.png') && Number.isFinite(stamp) && Math.abs(artifactTimestamp(name) - stamp) <= 1500)));
     if (promptImage && !artifacts.includes(promptImage)) artifacts.push(promptImage);
     artifacts.sort();
+    const storedPrompt = data.details && data.details.prompt && data.details.prompt.image;
+    const sidecarPrompt = [prefix + '_prompt.png', prefix.replace(/_\d+$/, '') + '_prompt.png']
+        .find(name => isCompleteImageFile(name));
+    const promptPath = promptImage || storedPrompt || sidecarPrompt || null;
+    const promptSignature = promptPath && isCompleteImageFile(promptPath)
+        ? crypto.createHash('sha256').update(fs.readFileSync(path.join(LOGS_DIR, promptPath))).digest('hex')
+        : null;
+    const promptTarget = promptSignature && promptTargets[promptSignature];
+    if (data.details && /grid/i.test(String(data.type || '')) && promptTarget && !data.details.target) {
+        data.details.target = promptTarget;
+        data.details.targetMatch = 'prompt_signature';
+    }
+    const gridTiles = data.details && Array.isArray(data.details.tiles) ? data.details.tiles : null;
     const nscc = {
         schemaVersion: 1,
         artifactId: (file.match(/_(\d+)\.json$/) || [])[1] || prefix,
         artifactPrefix: prefix,
         artifacts,
         status: /rejected/i.test(file) ? 'rejected' : 'failed',
-        review: { state: 'pending' },
+        captcha: {
+            type: data.type || null,
+            promptImage: promptPath || null,
+            promptSignature,
+            target: data.details && data.details.target || null,
+            tileCount: gridTiles ? gridTiles.length : null,
+        },
+        review: { state: promptTarget && gridTiles ? 'needs_tile_templates' : 'pending' },
     };
     const changed = Boolean(promptImage || promptUnavailable || tilesChanged) || JSON.stringify(data.nscc) !== JSON.stringify(nscc);
     if (changed && !check) {
