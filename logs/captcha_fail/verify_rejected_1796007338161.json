@@ -1,0 +1,100 @@
+{
+  "type": "slider",
+  "start_x": 330,
+  "max_x": 330,
+  "track_w": 380,
+  "dom": {},
+  "details": {
+    "target": {
+      "x": 96,
+      "y": 0,
+      "score": 166.89499999999998,
+      "borderMismatch": 88.23,
+      "histScore": 1.049,
+      "candidates": [
+        {
+          "x": 96,
+          "score": 166.89499999999998,
+          "borderMismatch": 88.23,
+          "histScore": 1.049,
+          "boundary": 30899,
+          "pattern": 0.2372,
+          "checker": 0.0024
+        },
+        {
+          "x": 146,
+          "score": 254.98833333333334,
+          "borderMismatch": 117.83,
+          "histScore": 1.829,
+          "boundary": 13334,
+          "pattern": 8.9536,
+          "checker": 0.1604
+        },
+        {
+          "x": 186,
+          "score": 171.4798484848485,
+          "borderMismatch": 89,
+          "histScore": 1.1,
+          "boundary": 30239,
+          "pattern": 0.2124,
+          "checker": 0.002
+        },
+        {
+          "x": 235,
+          "score": 252.60833333333335,
+          "borderMismatch": 115.45,
+          "histScore": 1.829,
+          "boundary": 12870,
+          "pattern": 2.5592,
+          "checker": 0.1204
+        },
+        {
+          "x": 285,
+          "score": 223.1689393939394,
+          "borderMismatch": 113.28,
+          "histScore": 1.465,
+          "boundary": 28107,
+          "pattern": 0,
+          "checker": 0
+        }
+      ]
+    },
+    "images": {
+      "scaleX": 0.6926316110711349,
+      "scaleY": 0.6926042829241071,
+      "initialX": 231.00003051757812,
+      "initialY": 0,
+      "trackWidth": 266,
+      "background": {
+        "width": 380,
+        "height": 140
+      },
+      "piece": {
+        "width": 50,
+        "height": 140
+      }
+    },
+    "deltaX": -164.50739585474918,
+    "deltaY": 0,
+    "position": {
+      "x": 66.5,
+      "y": 0
+    }
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1796007338161",
+    "artifactPrefix": "verify_rejected_1796007338161",
+    "artifacts": [
+      "verify_rejected_1796007338161.json",
+      "verify_rejected_1796007338161_background.png",
+      "verify_rejected_1796007338161_piece.png",
+      "verify_rejected_1796007338161_prompt.png",
+      "verify_rejected_1796007338171.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
+  }
+}

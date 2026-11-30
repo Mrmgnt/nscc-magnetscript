@@ -118,6 +118,7 @@ async function amfWithRetry(service, params, options = {}) {
 const MATERIAL_LIMIT_FREE = 20;
 const MATERIAL_LIMIT_EMBLEM = 100;
 const GUN_BLASTING_REQUIREMENTS = { '923': 40, '924': 30 };
+const GUN_BLASTING_SKILL_ID = 'skill596';
 
 function parseMaterialCounts(raw) {
     const mat = {};
@@ -135,6 +136,10 @@ function normalizeSkillSet(rawSkills) {
         if (id) out.add(id.startsWith('skill') ? id : 'skill' + id);
     }
     return out;
+}
+
+function hasGunBlasting(context) {
+    return Boolean(context && context.ownedSkills && context.ownedSkills.has(GUN_BLASTING_SKILL_ID));
 }
 
 function checkWerewolfMaterialSpace(context) {
@@ -516,6 +521,17 @@ async function runMiniGame(context, config = loadConfig(), options = {}) {
         throw new Error('Protokol mini-game belum diisi.');
     }
 
+    if (hasGunBlasting(context)) {
+        line('  [SKIP] Werewolf Mini-game dilewati: Kinjutsu Gun Blasting sudah dimiliki.');
+        return {
+            minigames: 0,
+            werewolves: 0,
+            rewards: [],
+            dropCounts: { item923: 0, item924: 0 },
+            skippedReason: 'gun_blasting_already_owned'
+        };
+    }
+
     let status = await getMiniGameStatus(context, config);
     const maxMiniGames = options.maxMiniGames !== undefined && options.maxMiniGames !== null
         ? Math.max(0, Number(options.maxMiniGames))
@@ -604,6 +620,73 @@ async function runMiniGame(context, config = loadConfig(), options = {}) {
     return { minigames, werewolves: minigames, status, rewards, ...dropSummary, inventoryCheck, skillClaim };
 }
 
+function parseLuckyGatchaItems(body, config = {}) {
+    const names = { ...(config.materialNames || {}), ...((config.luckyGatcha && config.luckyGatcha.itemNames) || {}) };
+    const found = [];
+    const seen = new Set();
+    const visit = value => {
+        if (!value) return;
+        if (Array.isArray(value)) return value.forEach(visit);
+        if (typeof value !== 'object') {
+            const raw = String(value);
+            const match = raw.match(/^(item|skill)(\d+)(?:_(\d+))?$/i);
+            if (!match) return;
+            const id = match[1].toLowerCase() + match[2];
+            const quantity = Number(match[3]) || 1;
+            const name = names[id];
+            if (!name) return;
+            const key = `${id}:${quantity}`;
+            if (!seen.has(key)) { seen.add(key); found.push(quantity > 1 ? `${name} x${quantity}` : name); }
+            return;
+        }
+        for (const [key, child] of Object.entries(value)) {
+            if (/^(name|item_name|itemName|reward_name|rewardName|display_name|displayName)$/i.test(key) && typeof child === 'string') {
+                const label = child.trim();
+                if (label && !seen.has('name:' + label)) { seen.add('name:' + label); found.push(label); }
+            } else visit(child);
+        }
+    };
+    visit(body);
+    return found;
+}
+
+async function runLuckyGatcha(context, config = loadConfig(), options = {}) {
+    const gatcha = config.luckyGatcha;
+    if (!gatcha || !isConfigured(gatcha.status) || !isConfigured(gatcha.draw)) {
+        return { draws: 0, items: [], skippedReason: 'lucky_gatcha_protocol_not_configured' };
+    }
+    const coinKeys = Array.isArray(gatcha.coinKeys) && gatcha.coinKeys.length
+        ? gatcha.coinKeys
+        : ['remain_coin', 'remaining_coin', 'coin', 'coins', 'turkey_coin'];
+    const readCoins = body => Math.max(0, findNumber(body && (body.result || body), coinKeys) || 0);
+    const status = await callAction(gatcha.status, context);
+    if (!status || status.fault || !status.body || Number(status.body.status) !== 1) {
+        throw new Error('Status Lucky Gatcha gagal: ' + JSON.stringify((status && status.body) || 'empty'));
+    }
+    let coins = readCoins(status.body);
+    const maxDraws = Math.min(coins, Math.max(0, Number(options.maxLuckyDraws ?? gatcha.maxDraws ?? coins)));
+    const items = [];
+    let draws = 0;
+    line(`Lucky Gatcha: ${coins} coin tersedia. Draw sampai habis.`);
+    while (draws < maxDraws && coins > 0) {
+        const response = await callAction(gatcha.draw, { ...context, drawIndex: draws + 1, coins });
+        if (!response || response.fault || !response.body || Number(response.body.status) !== 1) {
+            throw new Error('Lucky Gatcha draw #' + (draws + 1) + ' gagal: ' + JSON.stringify((response && response.body) || 'empty'));
+        }
+        draws++;
+        const won = parseLuckyGatchaItems(response.body, config);
+        items.push(...won);
+        coins = readCoins(response.body);
+        line(`  [Lucky Gatcha #${draws}] ${won.length ? won.join(', ') : 'Nama hadiah tidak ada di respons/config'}`);
+        if (coins <= 0) {
+            const refreshed = await callAction(gatcha.status, context);
+            if (refreshed && refreshed.body && Number(refreshed.body.status) === 1) coins = readCoins(refreshed.body);
+        }
+    }
+    line(`  [Lucky Gatcha] Daftar hadiah (${items.length}): ${items.length ? items.join(', ') : '-'}`);
+    return { draws, items, coinsRemaining: coins };
+}
+
 function appendReport(entry) {
     let report = [];
     try { report = JSON.parse(fs.readFileSync(REPORT_FILE, 'utf8')); } catch (_) { }
@@ -625,10 +708,13 @@ async function runForAccount(user, pass, slotOrId, mode, config = loadConfig(), 
             result = await runBattle(context, config, options);
         } else if (mode === 'minigame' || mode === 'werewolf') {
             result = await runMiniGame(context, config, options);
+        } else if (mode === 'lucky-draw' || mode === 'lucky-gatcha') {
+            result = await runLuckyGatcha(context, config, options);
         } else if (mode === 'full') {
             const battle = await runBattle(context, config, options);
+            const luckyGatcha = await runLuckyGatcha(context, config, options);
             const minigame = await runMiniGame(context, config, options);
-            result = { battle, minigame };
+            result = { battle, luckyGatcha, minigame };
         } else {
             throw new Error('Mode tidak dikenal: ' + mode);
         }
@@ -815,8 +901,8 @@ async function main() {
     const parsed = parseCliArgs(process.argv);
     const { mode, subMode, maxBattles, maxMiniGames, enemyId, force, intervalMin } = parsed;
 
-    if (!['status', 'battle', 'minigame', 'werewolf', 'full', 'loop'].includes(mode)) {
-        throw new Error('Pakai: status | battle [max] | minigame [max] | full [maxBattle] [maxMini] | loop [mode] [--interval-min 15]');
+    if (!['status', 'battle', 'minigame', 'werewolf', 'lucky-draw', 'lucky-gatcha', 'full', 'loop'].includes(mode)) {
+        throw new Error('Pakai: status | battle [max] | minigame [max] | lucky-draw | full [maxBattle] [maxMini] | loop [mode] [--interval-min 15]');
     }
 
     const user = process.env.NS_USER;
@@ -873,6 +959,9 @@ module.exports = {
     summarizeMiniGameRewards,
     diffMaterialProgress,
     claimGunBlastingSkill,
+    hasGunBlasting,
+    parseLuckyGatchaItems,
+    runLuckyGatcha,
     buildBattleEnemyQueue,
     getContext,
     getBattleStatus,

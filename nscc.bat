@@ -326,12 +326,13 @@ echo   4. Full Event (Sekali Jalan): Battle lalu Wolf Mini-game
 echo   5. FULL AUTOMATE LOOP 15 MENIT: Battle + Wolf Mini-game ^(energi habis tunggu 15m^)
 echo   6. Auto-Loop Battle Saja ^(Heart habis tunggu 15 menit lalu run lagi^)
 echo   7. Auto-Loop Wolf Mini-game Saja ^(Bullet habis tunggu 15 menit lalu run lagi^)
+echo   8. Auto Draw Lucky Draw ^(Habiskan seluruh Lucky Gatcha Coin^)
 echo     0. Kembali ke Menu Utama
 echo.
 echo   Tips: Tekan [Q] atau [Ctrl+C] kapan saja untuk berhenti ke menu.
 echo.
 set "TG_OPT="
-set /p "TG_OPT=Pilih mode [0-7, default: 5]: "
+set /p "TG_OPT=Pilih mode [0-8, default: 5]: "
 if "%TG_OPT%"=="" set "TG_OPT=5"
 if "%TG_OPT%"=="0" goto MENU
 if "%TG_OPT%"=="1" node ns_thanksgiving.js status
@@ -341,6 +342,7 @@ if "%TG_OPT%"=="4" node ns_thanksgiving.js full
 if "%TG_OPT%"=="5" node ns_thanksgiving.js loop full
 if "%TG_OPT%"=="6" node ns_thanksgiving.js loop battle
 if "%TG_OPT%"=="7" node ns_thanksgiving.js loop minigame
+if "%TG_OPT%"=="8" node ns_thanksgiving.js lucky-draw
 echo.
 pause
 goto THANKSGIVING
