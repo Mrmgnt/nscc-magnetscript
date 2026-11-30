@@ -708,6 +708,8 @@ async function runForAccount(user, pass, slotOrId, mode, config = loadConfig(), 
             result = await runBattle(context, config, options);
         } else if (mode === 'minigame' || mode === 'werewolf') {
             result = await runMiniGame(context, config, options);
+        } else if (mode === 'lucky-draw' || mode === 'lucky-gatcha') {
+            result = await runLuckyGatcha(context, config, options);
         } else if (mode === 'full') {
             const battle = await runBattle(context, config, options);
             const luckyGatcha = await runLuckyGatcha(context, config, options);
@@ -899,8 +901,8 @@ async function main() {
     const parsed = parseCliArgs(process.argv);
     const { mode, subMode, maxBattles, maxMiniGames, enemyId, force, intervalMin } = parsed;
 
-    if (!['status', 'battle', 'minigame', 'werewolf', 'full', 'loop'].includes(mode)) {
-        throw new Error('Pakai: status | battle [max] | minigame [max] | full [maxBattle] [maxMini] | loop [mode] [--interval-min 15]');
+    if (!['status', 'battle', 'minigame', 'werewolf', 'lucky-draw', 'lucky-gatcha', 'full', 'loop'].includes(mode)) {
+        throw new Error('Pakai: status | battle [max] | minigame [max] | lucky-draw | full [maxBattle] [maxMini] | loop [mode] [--interval-min 15]');
     }
 
     const user = process.env.NS_USER;

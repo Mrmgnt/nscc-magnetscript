@@ -409,6 +409,7 @@ function buildScriptArgs(action, acc, extraArgs) {
     if (base === 'level') return [String(acc.targetLevel || 60), '3'];
     if (base === 'thanksgiving_battle') return ['battle'];
     if (base === 'thanksgiving_minigame') return ['minigame'];
+    if (base === 'thanksgiving_lucky_draw') return ['lucky-draw'];
     if (base === 'thanksgiving_full') return ['full'];
     return ['--pure'];
 }
@@ -459,6 +460,8 @@ function resolveActionMeta(action) {
             return { targetScript: 'ns_thanksgiving.js', actionLabel: 'THANKSGIVING BATTLE (HABISKAN HEART)' };
         case 'thanksgiving_minigame':
             return { targetScript: 'ns_thanksgiving.js', actionLabel: 'THANKSGIVING MINI-GAME (HABISKAN AMMO WEREWOLF)' };
+        case 'thanksgiving_lucky_draw':
+            return { targetScript: 'ns_thanksgiving.js', actionLabel: 'THANKSGIVING AUTO DRAW LUCKY DRAW (HABISKAN COIN)' };
         case 'thanksgiving_full':
             return { targetScript: 'ns_thanksgiving.js', actionLabel: 'FULL EVENT MISSION THANKSGIVING (BATTLE + WEREWOLF MINI-GAME)' };
         default:
@@ -763,6 +766,7 @@ async function interactiveMenu() {
     console.log(' 10. Farming Battle Thanksgiving (Sampai Heart Habis / Loop 15m)');
     console.log(' 11. Farming Wolf Mini-game Thanksgiving (Sampai Bullet Habis / Loop 15m)');
     console.log(' 12. FULL EVENT MISSION: Battle + Wolf Mini-game [AUTO-LOOP 15 MENIT]');
+    console.log(' 16. Auto Draw Lucky Draw (Habiskan Lucky Gatcha Coin)');
     console.log('');
     console.log('  [ MISI & LEVELING MULTI-AKUN ]');
     console.log(' 13. Misi Grade S Saja (Auto Stamina Runner - Stage 1-4 / Loop 15m)');
@@ -770,7 +774,7 @@ async function interactiveMenu() {
     console.log('  0. Kembali ke Menu Utama');
     console.log('======================================================================');
 
-    const choice = (await ask('Pilih menu [0-15, Enter = 5 (Full Automate)] : ')).trim() || '5';
+    const choice = (await ask('Pilih menu [0-16, Enter = 5 (Full Automate)] : ')).trim() || '5';
     if (choice === '0') {
         rl.close();
         return;
@@ -791,7 +795,8 @@ async function interactiveMenu() {
         '12': 'thanksgiving_full_loop',
         '13': 'grades',
         '14': 'level',
-        '15': 'daily_login'
+        '15': 'daily_login',
+        '16': 'thanksgiving_lucky_draw'
     };
 
     const selectedAction = choiceMap[choice];
