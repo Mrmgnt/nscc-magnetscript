@@ -78,6 +78,9 @@ assert.equal(chooseMinotaurTurn([{ id: '345', skillId: 'skill345' }], ['head', '
 assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 76 }).action, 'retry_room');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 4 }).action, 'retry_room');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 0 }).action, 'stop');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'challenge_unknown' }).reason, 'challenge_unknown');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'challenge_unknown' }).action, 'reload_captcha');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'grid_target_unknown' }).action, 'reload_captcha');
 assert.equal(normalizeGridTarget('KYU   BI'), 'kyubi');
 assert.equal(extractGridTarget('Select all KAZUYA'), 'kazuya');
 assert.equal(extractGridTarget(gridChallengeText({ target_name: 'Select all ROKUBI' })), 'rokubi');

@@ -118,5 +118,19 @@
       "prompt",
       "hmac"
     ]
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1795945750075",
+    "artifactPrefix": "grid_unknown_1795945750075",
+    "artifacts": [
+      "grid_unknown_1795945750075.json",
+      "grid_unknown_1795945750075_prompt.png",
+      "grid_unknown_1795945750079.png"
+    ],
+    "status": "failed",
+    "review": {
+      "state": "pending"
+    }
   }
 }

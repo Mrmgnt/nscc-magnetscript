@@ -927,7 +927,11 @@ function captchaRetryDecision(outcome) {
     if (outcome && outcome.ok) return { action: 'verified' };
     const failsLeft = Number(outcome && outcome.failsLeft);
     if (Number.isFinite(failsLeft) && failsLeft <= 0) return { action: 'stop', failsLeft };
-    return { action: 'retry_room', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null };
+    const reason = String(outcome && outcome.reason || 'captcha_failed');
+    if (reason === 'challenge_unknown' || reason.startsWith('grid_')) {
+        return { action: 'reload_captcha', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null, reason };
+    }
+    return { action: 'retry_room', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null, reason };
 }
 function chooseMinotaurTurn(skills, enemyIds, turn, hostDodgeFirst = false) {
     const head = enemyIds && enemyIds[0];
@@ -1091,17 +1095,34 @@ async function runLive(args, account) {
                 }
                 solvingCaptcha = true;
                 line('  #' + active.match + ' CAPTCHA verifikasi join...');
+                let reloadJoin = false;
                 solverSession.ensure().then(() => solver.solve('pve')).then(async outcome => {
                     const decision = captchaRetryDecision(outcome);
                     if (decision.action === 'stop') {
                         fatal = new Error('CAPTCHA ditolak server. fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Selesaikan manual sebelum lanjut.');
                         return;
                     }
+                    if (decision.action === 'reload_captcha') {
+                        const reloads = (active.unknownCaptchaReloads || 0) + 1;
+                        active.unknownCaptchaReloads = reloads;
+                        if (reloads > 3) {
+                            blockRoom(active.room && active.room.id, 'captcha_unknown_repeated', KICK_SKIP_MS);
+                            resetActive('captcha_unknown_repeated');
+                            return;
+                        }
+                        line('  CAPTCHA ' + decision.reason + '; reload captcha (' + reloads + '/3), join ulang room sama.');
+                        await solver.reload();
+                        if (!active || active.done) return;
+                        active.captchaRequested = false;
+                        captchaAttempts = 0;
+                        reloadJoin = true;
+                        return;
+                    }
                     if (decision.action === 'retry_room') {
                         const roomId = active && active.room && active.room.id;
-                        line('  CAPTCHA gagal; fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Cari room lain.');
-                        blockRoom(roomId, 'captcha_failed', KICK_SKIP_MS);
-                        resetActive('captcha_failed');
+                        line('  CAPTCHA ' + decision.reason + '; fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Skip room, cari room lain.');
+                        blockRoom(roomId, decision.reason, KICK_SKIP_MS);
+                        resetActive(decision.reason);
                         return;
                     }
                     // Give server verification state time to reach PvE socket before retrying join.
@@ -1115,6 +1136,10 @@ async function runLive(args, account) {
                 }).finally(async () => {
                     await solverSession.releaseIfStb();
                     solvingCaptcha = false;
+                    if (reloadJoin && active && !active.done) {
+                        sock.joinRoom(active.room.id, '', currentPve.ver);
+                        watchJoinResponse('captcha_reload_join_timeout', CAPTCHA_JOIN_TIMEOUT_MS);
+                    }
                 });
             });
         };

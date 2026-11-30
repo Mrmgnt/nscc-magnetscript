@@ -1,0 +1,73 @@
+{
+  "type": "slider",
+  "start_x": 330,
+  "max_x": 330,
+  "track_w": 380,
+  "dom": {},
+  "details": {
+    "target": {
+      "x": 297,
+      "y": 0,
+      "score": 51.87075757575757,
+      "borderMismatch": 44.62,
+      "histScore": 0.097,
+      "candidates": [
+        {
+          "x": 203,
+          "score": 61.22818181818182,
+          "borderMismatch": 37.79,
+          "histScore": 0.313,
+          "boundary": 68204,
+          "pattern": 25.8744,
+          "checker": 0.918
+        },
+        {
+          "x": 297,
+          "score": 51.87075757575757,
+          "borderMismatch": 44.62,
+          "histScore": 0.097,
+          "boundary": 64735,
+          "pattern": 36.8448,
+          "checker": 0.9184
+        }
+      ]
+    },
+    "images": {
+      "scaleX": 0.6926316110711349,
+      "scaleY": 0.6926042829241071,
+      "initialX": 231.00003051757812,
+      "initialY": 0,
+      "trackWidth": 266,
+      "background": {
+        "width": 380,
+        "height": 140
+      },
+      "piece": {
+        "width": 50,
+        "height": 140
+      }
+    },
+    "deltaX": -25.288442029451062,
+    "deltaY": 0,
+    "position": {
+      "x": 205.79995727539062,
+      "y": 0
+    }
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1796010496441",
+    "artifactPrefix": "verify_rejected_1796010496441",
+    "artifacts": [
+      "verify_rejected_1796010496441.json",
+      "verify_rejected_1796010496441_background.png",
+      "verify_rejected_1796010496441_piece.png",
+      "verify_rejected_1796010496441_prompt.png",
+      "verify_rejected_1796010496454.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
+  }
+}
