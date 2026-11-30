@@ -44,6 +44,12 @@
     "resultStatus": 0,
     "stage": 3
   },
+  "luckyGatcha": {
+    "status": { "service": "", "params": [] },
+    "draw": { "service": "", "params": [] },
+    "coinKeys": ["remain_coin", "remaining_coin", "coin", "coins", "turkey_coin"],
+    "itemNames": {}
+  },
   "materialNames": {
     "item918": "Thanksgiving Limited",
     "item919": "Pumpkin Piece",

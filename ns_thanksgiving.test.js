@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 
-const { parseStatus, renderParam, isConfigured, loadConfig, parseCliArgs, summarizeBattleReward, parseMaterialCounts, normalizeSkillSet, checkWerewolfMaterialSpace, summarizeMiniGameRewards, diffMaterialProgress, claimGunBlastingSkill, buildBattleEnemyQueue, formatTime } = require('./ns_thanksgiving.js');
+const { parseStatus, renderParam, isConfigured, loadConfig, parseCliArgs, summarizeBattleReward, parseMaterialCounts, normalizeSkillSet, hasGunBlasting, parseLuckyGatchaItems, checkWerewolfMaterialSpace, summarizeMiniGameRewards, diffMaterialProgress, claimGunBlastingSkill, buildBattleEnemyQueue, formatTime } = require('./ns_thanksgiving.js');
 const { decodeAmfPacket, parseHttpMessage, dechunkHttpBody } = require('./lib/amf_decoder.js');
 const { readZipEntries, groupRawSessionEntries } = require('./lib/saz_reader.js');
 const { decodeSazFile, decodeJsonlCapture, inspectCryptoParam } = require('./tools/import_thanksgiving_saz.js');
@@ -130,6 +130,7 @@ assert.strictEqual(cfg.battle.service, 'Thanksgiving2015.startBattle');
 assert.strictEqual(cfg.battle.rewardService, 'ItemDAO.getBossReward');
 assert.strictEqual(cfg.minigame.service, 'Thanksgiving2015.startMiniGame');
 assert.strictEqual(cfg.minigame.finishService, 'Thanksgiving2015.finishMiniGame');
+assert.strictEqual(isConfigured(cfg.luckyGatcha.status), false);
 assert.deepStrictEqual(parseCliArgs(['node', 'ns_thanksgiving.js', 'full', '1', '1']), {
     mode: 'full',
     subMode: '1',
@@ -322,6 +323,15 @@ assert.strictEqual(deltaVerified.readyForGunBlasting, false);
 const deltaReady = diffMaterialProgress({ '923': 39, '924': 29 }, { '923': 40, '924': 30 }, { item923: 1, item924: 1 });
 assert.strictEqual(deltaReady.readyForGunBlasting, true);
 assert.ok(normalizeSkillSet(['skill39', '596']).has('skill596'));
+assert.strictEqual(hasGunBlasting({ ownedSkills: new Set(['skill596']) }), true);
+assert.strictEqual(hasGunBlasting({ ownedSkills: new Set(['skill39']) }), false);
+assert.deepStrictEqual(
+    parseLuckyGatchaItems({ reward: ['item925_2', 'item999_1'], item_name: 'Golden Kunai' }, {
+        materialNames: { item925: 'Turkey Coin' },
+        luckyGatcha: { itemNames: { item999: 'Secret Scroll' } }
+    }),
+    ['Turkey Coin x2', 'Secret Scroll', 'Golden Kunai']
+);
 
 (async () => {
     const owned = new Set(['skill39', 'skill596']);
