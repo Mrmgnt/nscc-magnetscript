@@ -145,7 +145,7 @@ function collectInterestingFields(value, prefix = '', out = []) {
     }
     for (const [key, val] of Object.entries(value)) {
         const pathKey = prefix ? `${prefix}.${key}` : key;
-        if (/(heart|ammo|werewolf|quota|remain|reward|enemy|boss|turkey|pumpkin|cranberry|yam|corn|thanksgiving|status|error|z9f|z9t)/i.test(key)) {
+        if (/(heart|ammo|stocking|werewolf|quota|remain|reward|enemy|boss|key|area|gacha|coin|ticket|christmas|xmas|turkey|pumpkin|cranberry|yam|corn|thanksgiving|status|error|z9f|z9t|startbattleid|start_battle_id)/i.test(key)) {
             out.push({ field: pathKey, value: val });
         }
         if (val && typeof val === 'object') {
@@ -365,9 +365,9 @@ function importCapture(inputPath, outPath = DEFAULT_DECODED_OUT) {
     return { report, outPath };
 }
 
-function printSummary(report, outPath) {
+function printSummary(report, outPath, eventLabel = 'EVENT') {
     console.log('======================================================================');
-    console.log('               DECODER AMF THANKSGIVING - HASIL ANALISIS');
+    console.log(`                 DECODER AMF ${String(eventLabel || 'EVENT').toUpperCase()} - HASIL ANALISIS`);
     console.log('======================================================================');
     console.log(`Total AMF call    : ${report.totalAmfCalls}`);
     console.log(`Non-boilerplate   : ${report.eventCallCount}`);
@@ -394,11 +394,26 @@ function printSummary(report, outPath) {
 }
 
 function main() {
-    const args = process.argv.slice(2);
+    const rawArgs = process.argv.slice(2);
+    let eventSlug = '';
+    let customOut = '';
+    const args = [];
+    for (let i = 0; i < rawArgs.length; i++) {
+        if (rawArgs[i] === '--event' && rawArgs[i + 1]) {
+            eventSlug = String(rawArgs[++i]).replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
+        } else if (rawArgs[i] === '--out' && rawArgs[i + 1]) {
+            customOut = path.resolve(rawArgs[++i]);
+        } else {
+            args.push(rawArgs[i]);
+        }
+    }
+    const targetOut = customOut || (eventSlug ? path.join(LOGS_DIR, `${eventSlug}_amf_decoded.json`) : DEFAULT_DECODED_OUT);
+    const label = eventSlug || 'THANKSGIVING';
+
     if (!args.length || args.includes('--help') || args.includes('-h')) {
         console.log('Pakai:');
-        console.log('  node tools/import_thanksgiving_saz.js <capture.saz|capture.har|capture.jsonl|raw_dir>');
-        console.log('  node tools/import_thanksgiving_saz.js --raw-pair <req_file> <res_file>');
+        console.log('  node tools/import_thanksgiving_saz.js [--event <slug>] [--out <file.json>] <capture.saz|capture.har|capture.jsonl|raw_dir>');
+        console.log('  node tools/import_thanksgiving_saz.js [--event <slug>] --raw-pair <req_file> <res_file>');
         console.log('  node tools/import_thanksgiving_saz.js --hex <hex>');
         console.log('  node tools/import_thanksgiving_saz.js --base64 <base64>');
         return;
@@ -416,14 +431,14 @@ function main() {
         const reqFile = args[1];
         const resFile = args[2];
         const report = decodeRawPair(reqFile, resFile);
-        fs.mkdirSync(LOGS_DIR, { recursive: true });
-        fs.writeFileSync(DEFAULT_DECODED_OUT, JSON.stringify(report, null, 2));
-        printSummary(report, DEFAULT_DECODED_OUT);
+        fs.mkdirSync(path.dirname(targetOut), { recursive: true });
+        fs.writeFileSync(targetOut, JSON.stringify(report, null, 2));
+        printSummary(report, targetOut, label);
         return;
     }
 
-    const { report, outPath } = importCapture(args[0]);
-    printSummary(report, outPath);
+    const { report, outPath } = importCapture(args[0], targetOut);
+    printSummary(report, outPath, label);
 }
 
 if (require.main === module) {

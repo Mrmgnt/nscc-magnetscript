@@ -33,24 +33,68 @@ const { runHuntSession } = require('./ns_hunt.js');
 const { runTrainSession } = require('./ns_train.js');
 const { runGradeSSession } = require('./ns_grade_s.js');
 const { runThanksgivingSession, formatTime } = require('./ns_thanksgiving.js');
+const { runChristmasSession } = require('./ns_christmas.js');
 
-const argv = process.argv.slice(2);
-const iLv = argv.indexOf('--level');
-const targetLevel = iLv >= 0 ? Number(argv[iLv + 1] || 0) : (process.env.NS_TARGET_LEVEL ? Number(process.env.NS_TARGET_LEVEL) : 0);
-const iInt = argv.indexOf('--interval-min');
-const intervalMin = iInt >= 0 ? Math.max(1, Number(argv[iInt + 1] || 15)) : 15;
-const isPureDaily = argv.includes('--pure');
-const withHhBattle = argv.includes('--with-hh-battle');
-const skipLoginClaim = argv.includes('--no-login-claim');
-const onlyLoginClaim = argv.includes('--only-login-claim');
-const noEmblemLevelUp = argv.includes('--no-emblem-levelup');
-const loopEvent = argv.includes('--loop-event') || argv.includes('--loop');
-const thanksgivingMode = argv.includes('--with-thanksgiving-full') ? 'full'
-    : argv.includes('--with-thanksgiving-battle') ? 'battle'
-        : argv.includes('--with-thanksgiving-minigame') ? 'minigame'
-            : (loopEvent ? 'full' : '');
+function parseDailyCliArgs(rawArgv) {
+    const a = Array.isArray(rawArgv) ? rawArgv : [];
+    const idxLv = a.indexOf('--level');
+    const parsedTargetLevel = idxLv >= 0
+        ? Number(a[idxLv + 1] || 0)
+        : (process.env.NS_TARGET_LEVEL ? Number(process.env.NS_TARGET_LEVEL) : 0);
+    const idxInt = a.indexOf('--interval-min');
+    const idxIntAlt = a.indexOf('--interval');
+    const intPos = idxInt >= 0 ? idxInt : idxIntAlt;
+    const parsedIntervalMin = intPos >= 0 ? Math.max(1, Number(a[intPos + 1] || 15)) : 15;
+    const idxXmasTier = a.indexOf('--christmas-tier');
+    const christmasTier = idxXmasTier >= 0 && a[idxXmasTier + 1] ? String(a[idxXmasTier + 1]).toLowerCase() : '';
 
-if (!process.env.NS_USER || !process.env.NS_PASS) { line('Butuh NS_USER dan NS_PASS.'); process.exit(1); }
+    const pure = a.includes('--pure');
+    const hhBattle = a.includes('--with-hh-battle');
+    const noLoginClaim = a.includes('--no-login-claim');
+    const loginOnly = a.includes('--only-login-claim');
+    const skipEmblemLv = a.includes('--no-emblem-levelup');
+    const loop = a.includes('--loop-event') || a.includes('--loop');
+
+    const xmasMode = a.includes('--with-christmas-full') ? 'full'
+        : a.includes('--with-christmas-battle') ? 'battle'
+            : a.includes('--with-christmas-minigame') ? 'minigame'
+                : a.includes('--with-christmas-gacha') ? 'gacha'
+                    : '';
+
+    const tgMode = a.includes('--with-thanksgiving-full') ? 'full'
+        : a.includes('--with-thanksgiving-battle') ? 'battle'
+            : a.includes('--with-thanksgiving-minigame') ? 'minigame'
+                : (loop && !xmasMode ? 'full' : '');
+
+    return {
+        targetLevel: parsedTargetLevel,
+        intervalMin: parsedIntervalMin,
+        isPureDaily: pure,
+        withHhBattle: hhBattle,
+        skipLoginClaim: noLoginClaim,
+        onlyLoginClaim: loginOnly,
+        noEmblemLevelUp: skipEmblemLv,
+        loopEvent: loop,
+        thanksgivingMode: tgMode,
+        christmasMode: xmasMode,
+        christmasTier
+    };
+}
+
+const cliOpts = parseDailyCliArgs(process.argv.slice(2));
+const {
+    targetLevel,
+    intervalMin,
+    isPureDaily,
+    withHhBattle,
+    skipLoginClaim,
+    onlyLoginClaim,
+    noEmblemLevelUp,
+    loopEvent,
+    thanksgivingMode,
+    christmasMode,
+    christmasTier
+} = cliOpts;
 
 function runTahap(cmd) {
     return new Promise(resolve => {
@@ -217,6 +261,14 @@ async function runFullDailyOnce() {
         }
     }
 
+    if (christmasMode) {
+        const eventTitle = 'Christmas 2026 Event: ' + christmasMode;
+        line('');
+        line('################ ' + eventTitle + ' ################');
+        const eventRes = await runChristmasSession({ mode: christmasMode, tier: christmasTier, shared });
+        hasil.push([eventTitle, eventRes.exitCode, eventRes.kredit || 0, eventRes.summary || '']);
+    }
+
     line('');
     line('################ RINGKASAN HARIAN ################');
     for (const [nama, kode, kredit, alasan] of hasil) {
@@ -243,19 +295,25 @@ async function waitIntervalMinutes(minutes) {
     }
 }
 
-(async () => {
+async function mainDailyCli() {
+    if (!process.env.NS_USER || !process.env.NS_PASS) {
+        line('Butuh NS_USER dan NS_PASS.');
+        process.exit(1);
+    }
     c.enableGracefulStop('menu bot');
     let lastDailyDate = getLocalDateStr();
     const firstRun = await runFullDailyOnce();
     if (!loopEvent) {
         process.exit(firstRun.ok ? 0 : 1);
     }
-    if (firstRun.eventSkippedByPet) {
+    if (firstRun.eventSkippedByPet && !christmasMode) {
         line('\n[AUTO-LOOP STOP] Karakter sudah memiliki Pet Ninja Turkey — loop event 15 menit tidak dijalankan.');
         process.exit(firstRun.ok ? 0 : 1);
     }
 
-    const evMode = thanksgivingMode || 'full';
+    const evMode = christmasMode || thanksgivingMode || 'full';
+    const eventRunner = christmasMode ? runChristmasSession : runThanksgivingSession;
+    const eventName = christmasMode ? 'CHRISTMAS 2026' : 'THANKSGIVING';
     let cycle = 2;
     while (true) {
         await waitIntervalMinutes(intervalMin);
@@ -265,16 +323,28 @@ async function waitIntervalMinutes(minutes) {
             await runFullDailyOnce();
             lastDailyDate = today;
         } else {
-            line(`\n=== [AUTO-LOOP PUTARAN #${cycle}] CEK & JALANKAN EVENT THANKSGIVING (${evMode}: Battle + Wolf Mini-game) ===`);
-            const evRes = await runThanksgivingSession({
+            line(`\n=== [AUTO-LOOP PUTARAN #${cycle}] CEK & JALANKAN EVENT ${eventName} (${evMode}) ===`);
+            const evRes = await eventRunner({
                 mode: evMode,
+                tier: christmasMode ? christmasTier : undefined,
                 shared: { user: process.env.NS_USER, pass: process.env.NS_PASS }
             });
             line(`  -> Ringkasan Putaran #${cycle}: ${evRes.summary || '-'} (exit ${evRes.exitCode})`);
         }
         cycle++;
     }
-})().catch(e => {
-    line('FATAL ' + (e.message || e));
-    process.exit(1);
-});
+}
+
+if (require.main === module) {
+    mainDailyCli().catch(e => {
+        line('FATAL ' + (e.message || e));
+        process.exit(1);
+    });
+}
+
+module.exports = {
+    parseDailyCliArgs,
+    runFullDailyOnce,
+    waitIntervalMinutes,
+    mainDailyCli
+};

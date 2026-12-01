@@ -223,6 +223,26 @@ function countItemInString(rawStr, itemId) {
             const rRefill = tgMini.body.result.heart_refill_remain || 0;
             console.log(` Thanksgiving Werewolf: Sisa ${rBullet}/${mBullet} Bullets (Refill: ${fmtSec(rRefill)}) | ${rBullet > 0 ? 'SIAP MINI-GAME' : 'Menunggu refill'}`);
         }
+        const xmasBattle = await c.amf('ChristmasEvent2014.getBattleStatus', [s.sessionKey]);
+        if (xmasBattle.body && xmasBattle.body.result) {
+            const xHeart = xmasBattle.body.result.remain_heart || 0;
+            const xMax = xmasBattle.body.result.heart_max || (isEmblem ? 8 : 5);
+            const xKey = xmasBattle.body.result.key_number || 0;
+            const xRefill = xmasBattle.body.result.heart_refill_remain || 0;
+            console.log(` Christmas Battle     : Sisa ${xHeart}/${xMax} Hearts | Key of Limbo: ${xKey} (Refill: ${fmtSec(xRefill)})`);
+        }
+        const xmasMini = await c.amf('ChristmasEvent2015.getMiniGameStatus', [s.sessionKey]);
+        if (xmasMini.body && xmasMini.body.result) {
+            const xStocking = xmasMini.body.result.remain_heart || 0;
+            const xStockMax = xmasMini.body.result.heart_max || (isEmblem ? 8 : 5);
+            const xStockRefill = xmasMini.body.result.heart_refill_remain || 0;
+            console.log(` Christmas Mini-game  : Sisa ${xStocking}/${xStockMax} Stockings (Refill: ${fmtSec(xStockRefill)})`);
+        }
+        const xmasGacha = await c.amf('Gashapon.returnGashaponPool', [s.sessionKey, 'christmas2014']);
+        if (xmasGacha.body && Number(xmasGacha.body.status) === 1) {
+            const xCoin = Number(xmasGacha.body.gacha_coin) || 0;
+            console.log(` Christmas Gacha Coin : ${xCoin} Coin (${Math.floor(xCoin / 5)}x Draw @ 5 Coin)`);
+        }
     } catch (_) { }
 
     console.log('======================================================================\n');

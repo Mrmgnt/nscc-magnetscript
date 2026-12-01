@@ -279,7 +279,7 @@ function runScriptForAccount(scriptName, args, acc, opts = {}) {
         const captureSummary = Boolean(opts.captureSummary);
         let note = '';
         const inspectLine = lineText => {
-            const mDraw = lineText.match(/\[Ringkasan Lucky Draw\]\s*(.+)$/);
+            const mDraw = lineText.match(/\[Ringkasan (?:Lucky Draw|Gacha Christmas)\]\s*(.+)$/);
             if (mDraw) {
                 note = mDraw[1].trim();
                 return;
@@ -393,7 +393,11 @@ const DEFAULT_AUTO_LOOP_ACTIONS = new Set([
     'daily_thanksgiving_full_loop',
     'thanksgiving_full_loop',
     'thanksgiving_battle_loop',
-    'thanksgiving_minigame_loop'
+    'thanksgiving_minigame_loop',
+    'daily_christmas_full_loop',
+    'christmas_full_loop',
+    'christmas_battle_loop',
+    'christmas_minigame_loop'
 ]);
 
 function normalizeLoopBaseAction(action) {
@@ -401,6 +405,10 @@ function normalizeLoopBaseAction(action) {
     if (action === 'thanksgiving_full_loop') return 'thanksgiving_full';
     if (action === 'thanksgiving_battle_loop') return 'thanksgiving_battle';
     if (action === 'thanksgiving_minigame_loop') return 'thanksgiving_minigame';
+    if (action === 'daily_christmas_full_loop') return 'daily_christmas_full';
+    if (action === 'christmas_full_loop') return 'christmas_full';
+    if (action === 'christmas_battle_loop') return 'christmas_battle';
+    if (action === 'christmas_minigame_loop') return 'christmas_minigame';
     return action;
 }
 
@@ -408,6 +416,9 @@ function getFollowupEventAction(baseAction) {
     if (baseAction === 'daily_thanksgiving_full' || baseAction === 'auto_all_event') return 'thanksgiving_full';
     if (baseAction === 'daily_thanksgiving_battle' || baseAction === 'daily_thanksgiving' || baseAction === 'daily_tg_battle') return 'thanksgiving_battle';
     if (baseAction === 'daily_thanksgiving_minigame') return 'thanksgiving_minigame';
+    if (baseAction === 'daily_christmas_full' || baseAction === 'daily_xmas_full') return 'christmas_full';
+    if (baseAction === 'daily_christmas_battle') return 'christmas_battle';
+    if (baseAction === 'daily_christmas_minigame') return 'christmas_minigame';
     return baseAction;
 }
 
@@ -418,7 +429,11 @@ function isDailyPlusEventAction(baseAction) {
         'daily_thanksgiving_battle',
         'daily_thanksgiving',
         'daily_tg_battle',
-        'daily_thanksgiving_minigame'
+        'daily_thanksgiving_minigame',
+        'daily_christmas_full',
+        'daily_xmas_full',
+        'daily_christmas_battle',
+        'daily_christmas_minigame'
     ].includes(baseAction);
 }
 
@@ -432,6 +447,9 @@ function buildScriptArgs(action, acc, extraArgs) {
     if (base === 'daily_thanksgiving_battle' || base === 'daily_thanksgiving' || base === 'daily_tg_battle') return ['--pure', '--with-thanksgiving-battle'];
     if (base === 'daily_thanksgiving_minigame') return ['--pure', '--with-thanksgiving-minigame'];
     if (base === 'daily_thanksgiving_full' || base === 'daily_tg_full') return ['--pure', '--with-thanksgiving-full'];
+    if (base === 'daily_christmas_full' || base === 'daily_xmas_full') return ['--pure', '--with-christmas-full'];
+    if (base === 'daily_christmas_battle') return ['--pure', '--with-christmas-battle'];
+    if (base === 'daily_christmas_minigame') return ['--pure', '--with-christmas-minigame'];
     if (base === 'eudemon' || base === 'dragon') return ['eudemon', '10', '10.5'];
     if (base === 'house' || base === 'hunting') return ['house', '10', '10.5'];
     if (base === 'claim') return ['claim'];
@@ -444,6 +462,13 @@ function buildScriptArgs(action, acc, extraArgs) {
     if (base === 'thanksgiving_minigame') return ['minigame'];
     if (base === 'thanksgiving_lucky_draw') return ['lucky-draw'];
     if (base === 'thanksgiving_full') return ['full'];
+    if (base === 'christmas_status') return ['status'];
+    if (base === 'christmas_battle') return ['battle'];
+    if (base === 'christmas_battle_mystery') return ['battle', '--tier', 'mystery'];
+    if (base === 'christmas_battle_hard') return ['battle', '--tier', 'hard'];
+    if (base === 'christmas_minigame') return ['minigame'];
+    if (base === 'christmas_gacha') return ['gacha'];
+    if (base === 'christmas_full') return ['full'];
     if (base === 'academy_jutsu') return ['once'];
     return ['--pure'];
 }
@@ -471,6 +496,13 @@ function resolveActionMeta(action) {
         case 'daily_thanksgiving_full':
         case 'daily_tg_full':
             return { targetScript: 'ns_daily.js', actionLabel: 'JATAH HARIAN FULL + FULL EVENT MISSION (BATTLE + WEREWOLF MINI-GAME)' };
+        case 'daily_christmas_full':
+        case 'daily_xmas_full':
+            return { targetScript: 'ns_daily.js', actionLabel: 'DAILY FULL + CHRISTMAS FULL (MYSTERY/HARD + MINI-GAME + GACHA)' };
+        case 'daily_christmas_battle':
+            return { targetScript: 'ns_daily.js', actionLabel: 'DAILY FULL + CHRISTMAS BATTLE (MYSTERY > HARD, TANPA NORMAL)' };
+        case 'daily_christmas_minigame':
+            return { targetScript: 'ns_daily.js', actionLabel: 'DAILY FULL + CHRISTMAS MINI-GAME' };
         case 'eudemon':
         case 'dragon':
             return { targetScript: 'ns_hunt.js', actionLabel: 'EUDEMON DRAGON SAJA (AUTO 3X EMBLEM / 1X FREE)' };
@@ -498,6 +530,20 @@ function resolveActionMeta(action) {
             return { targetScript: 'ns_thanksgiving.js', actionLabel: 'THANKSGIVING AUTO DRAW LUCKY DRAW (HABISKAN COIN)' };
         case 'thanksgiving_full':
             return { targetScript: 'ns_thanksgiving.js', actionLabel: 'FULL EVENT MISSION THANKSGIVING (BATTLE + WEREWOLF MINI-GAME)' };
+        case 'christmas_status':
+            return { targetScript: 'ns_christmas.js', actionLabel: 'CHRISTMAS 2026 CEK STATUS EVENT' };
+        case 'christmas_battle':
+            return { targetScript: 'ns_christmas.js', actionLabel: 'CHRISTMAS 2026 AUTO PRIORITY BATTLE (MYSTERY > HARD, TANPA NORMAL)' };
+        case 'christmas_battle_mystery':
+            return { targetScript: 'ns_christmas.js', actionLabel: 'CHRISTMAS 2026 BATTLE MYSTERY ONLY (TANPA NORMAL)' };
+        case 'christmas_battle_hard':
+            return { targetScript: 'ns_christmas.js', actionLabel: 'CHRISTMAS 2026 BATTLE HARD ONLY (TANPA NORMAL)' };
+        case 'christmas_minigame':
+            return { targetScript: 'ns_christmas.js', actionLabel: 'CHRISTMAS 2026 MINI-GAME (HABISKAN STOCKING)' };
+        case 'christmas_gacha':
+            return { targetScript: 'ns_christmas.js', actionLabel: 'CHRISTMAS 2026 GACHA (COIN/TICKET EVENT SAJA)' };
+        case 'christmas_full':
+            return { targetScript: 'ns_christmas.js', actionLabel: 'FULL CHRISTMAS EVENT 2026 (BATTLE + MINI-GAME + GACHA)' };
         case 'academy_jutsu':
             return { targetScript: 'ns_academy_jutsu.js', actionLabel: 'AUTO LEARN JUTSU ELEMEN TANPA TOKEN (KHUSUS NON-EMBLEM)' };
         default:
@@ -580,7 +626,7 @@ async function runBulk(action, extraArgs = [], delaySec = DEFAULT_DELAY_SEC, con
         line(`${idxLabel} Memulai: ${acc.user} | Karakter: ${charDesc} | Target: Lv ${acc.targetLevel} ...`);
 
         const accStart = Date.now();
-        const captureSummary = baseAction.includes('thanksgiving') || baseAction === 'auto_all_event' || baseAction === 'academy_jutsu';
+        const captureSummary = baseAction.includes('thanksgiving') || baseAction.includes('christmas') || baseAction === 'auto_all_event' || baseAction === 'academy_jutsu';
         let res;
         try {
             res = await runTaskFn(targetScript, scriptArgs, acc, { prefix, captureSummary });
@@ -721,8 +767,8 @@ async function runBulkLoop(action, extraArgs = [], delaySec = DEFAULT_DELAY_SEC,
 
     line(`>>> MULTI-ACCOUNT FULL AUTOMATE LOOP DIAKTIFKAN (Interval Standby: ${intervalMin} menit) <<<`);
     if (smartDailyEvent) {
-        line('  Alur Pintar: Putaran #1 menjalankan Full Daily Login + Jatah Harian + Full Event (Battle & Wolf),');
-        line('               Putaran #2 dst. menjalankan Full Event (Battle & Wolf) tiap 15 menit (+ ulangi Daily saat ganti hari).');
+        line('  Alur Pintar: Putaran #1 menjalankan Full Daily Login + Jatah Harian + Full Event,');
+        line('               Putaran #2 dst. menjalankan Full Event tiap 15 menit (+ ulangi Daily saat ganti hari).');
     } else {
         line('  Alur Loop  : Menjalankan seluruh akun di accounts.txt, lalu menunggu 15 menit saat energi/kuota habis untuk run lagi.');
     }
@@ -801,6 +847,7 @@ async function interactiveMenu() {
     console.log('  3. Jatah Harian Lengkap + Auto Leveling / Grade S (Sesuai accounts.txt)');
     console.log('  4. Jatah Harian Full + Thanksgiving Battle (Tanpa Battle HH)');
     console.log('  5. FULL AUTOMATE SEMUA: Harian + Full Event Battle & Wolf [AUTO-LOOP 15 MENIT]');
+    console.log(' 19. DAILY FULL + FULL CHRISTMAS 2026 [AUTO-LOOP 15 MENIT]');
     console.log(' 15. Klaim Login Harian Saja (Absen + Daily Calendar + Scratch + Token Harian)');
     console.log('');
     console.log('  [ FARMING SPESIFIK MULTI-AKUN ]');
@@ -815,6 +862,12 @@ async function interactiveMenu() {
     console.log(' 12. FULL EVENT MISSION: Battle + Wolf Mini-game [AUTO-LOOP 15 MENIT]');
     console.log(' 16. Auto Draw Lucky Draw (Habiskan Lucky Gatcha Coin)');
     console.log('');
+        console.log('  [ EVENT CHRISTMAS 2026 ]');
+        console.log(' 20. Auto Battle Christmas (Submenu: Auto Priority / Mystery Only / Hard Only / Status)');
+        console.log(' 21. Auto Mini-game Christmas (Loop 15m)');
+        console.log(' 22. Auto Gacha Christmas (Coin/Ticket Event Saja)');
+        console.log(' 23. FULL CHRISTMAS EVENT: Battle + Mini-game + Gacha [AUTO-LOOP 15 MENIT]');
+    console.log('');
     console.log('  [ MISI, ACADEMY, KARI & LEVELING MULTI-AKUN ]');
     console.log(' 13. Misi Grade S Saja (Auto Stamina Runner - Stage 1-4 / Loop 15m)');
     console.log(' 14. Auto Grinding Level + Ujian Saja (Target level di accounts.txt)');
@@ -823,7 +876,7 @@ async function interactiveMenu() {
     console.log('  0. Kembali ke Menu Utama');
     console.log('======================================================================');
 
-    const choice = (await ask('Pilih menu [0-18, Enter = 5 (Full Automate)] : ')).trim() || '5';
+    const choice = (await ask('Pilih menu [0-23, Enter = 5 (Full Automate)] : ')).trim() || '5';
     if (choice === '0') {
         rl.close();
         return;
@@ -870,10 +923,32 @@ async function interactiveMenu() {
         '14': 'level',
         '15': 'daily_login',
         '16': 'thanksgiving_lucky_draw',
-        '17': 'academy_jutsu'
+        '17': 'academy_jutsu',
+        '19': 'daily_christmas_full_loop',
+        '20': 'christmas_battle',
+        '21': 'christmas_minigame',
+        '22': 'christmas_gacha',
+        '23': 'christmas_full_loop'
     };
 
-    const selectedAction = choiceMap[choice];
+    let selectedAction = choiceMap[choice];
+    if (choice === '20') {
+        console.log('\n  --- AUTO BATTLE CHRISTMAS (MULTI-AKUN, TANPA NORMAL) ---');
+        console.log('  1. Auto Priority Full: Mystery bila item cukup, bila tidak langsung Hard');
+        console.log('  2. Mystery Only');
+        console.log('  3. Hard Only');
+        console.log('  4. Status');
+        console.log('  0. Kembali');
+        const subOpt = (await ask('  Pilih mode Auto Battle Christmas [0-4, Enter = 1] : ')).trim() || '1';
+        if (subOpt === '0') {
+            rl.close();
+            return interactiveMenu();
+        }
+        if (subOpt === '2') selectedAction = 'christmas_battle_mystery';
+        else if (subOpt === '3') selectedAction = 'christmas_battle_hard';
+        else if (subOpt === '4') selectedAction = 'christmas_status';
+        else selectedAction = 'christmas_battle';
+    }
     if (!selectedAction) {
         rl.close();
         console.log('Pilihan tidak valid.');
@@ -883,7 +958,7 @@ async function interactiveMenu() {
     let useLoop = DEFAULT_AUTO_LOOP_ACTIONS.has(selectedAction);
     let intervalMin = DEFAULT_LOOP_INTERVAL_MIN;
 
-    if (['10', '11', '13', '4'].includes(choice)) {
+    if (['10', '11', '13', '4', '20', '21', '22'].includes(choice) && selectedAction !== 'christmas_status') {
         const loopAns = (await ask('Aktifkan Auto-Loop tunggu 15 menit saat energi/kuota habis? [Y/n, Enter = Y] : ')).trim().toLowerCase();
         useLoop = loopAns === '' || loopAns === 'y' || loopAns === 'yes';
     }

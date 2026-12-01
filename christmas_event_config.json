@@ -1,0 +1,429 @@
+{
+  "event": "christmas-2026",
+  "configured": true,
+  "panel": "Panel_Christmas_2014_Menu",
+  "captureFile": "logs/christmas-2026_amf_decoded.json",
+  "quota": {
+    "heartMaxFree": 5,
+    "heartMaxEmblem": 8,
+    "heartRefillSeconds": 3600,
+    "miniGameMaxFree": 5,
+    "miniGameMaxEmblem": 8,
+    "miniGameRefillSeconds": 3600
+  },
+  "status": {
+    "service": "ChristmasEvent2014.getBattleStatus",
+    "params": [
+      "{sessionKey}"
+    ]
+  },
+  "battleStatus": {
+    "service": "ChristmasEvent2014.getBattleStatus",
+    "params": [
+      "{sessionKey}"
+    ]
+  },
+  "miniGameStatus": {
+    "service": "ChristmasEvent2015.getMiniGameStatus",
+    "params": [
+      "{sessionKey}"
+    ]
+  },
+  "battle": {
+    "panel": "Panel_Christmas_2014_Battle",
+    "service": "ChristmasEvent2014.startBattle",
+    "params": [
+      "{sessionKey}",
+      "{startEnemyId}",
+      "{startHash}"
+    ],
+    "rewardService": "ItemDAO.getBossReward",
+    "rewardParams": [
+      "{sessionKey}",
+      "{bossSig}",
+      "{bossId}",
+      0,
+      [
+        "{battleMethod}",
+        0
+      ],
+      "",
+      "{battleVer}",
+      "{startBattleId}",
+      "{battleJson}",
+      "{battleHash}",
+      "{brCode}",
+      "{zrbCode}"
+    ],
+    "eventBattleMethod": "token",
+    "fastDelayMs": 550,
+    "interDelayMs": 750,
+    "maxRetries": 3,
+    "retryDelayMs": 1200,
+    "forbiddenNormalEnemyIds": [
+      "enemy382",
+      "enemy383",
+      "enemy384",
+      "enemy385",
+      "enemy386",
+      "382",
+      "383",
+      "384",
+      "385",
+      "386"
+    ],
+    "tiers": [
+      {
+        "id": "enemy387",
+        "startEnemyId": "387",
+        "bossId": "enemy387",
+        "key": "mystery",
+        "name": "Vengeful Fury Jin (Mystery Boss)",
+        "heartCost": 1,
+        "requirementKeys": [
+          "key_number",
+          "mystery_required",
+          "mystery_requirement",
+          "require_item"
+        ],
+        "requirement": {
+          "item861": 1
+        },
+        "rewards": [
+          "item859",
+          "item857",
+          "item858"
+        ]
+      },
+      {
+        "id": "enemy386,enemy386",
+        "startEnemyId": "386,386",
+        "bossId": "enemy386,enemy386",
+        "key": "hard",
+        "name": "Hard Boss",
+        "heartCost": 1,
+        "areas": {
+          "1": {
+            "id": "enemy386,enemy386",
+            "startEnemyId": "386,386",
+            "bossId": "enemy386,enemy386",
+            "name": "Takeda (Hard)",
+            "rewards": [
+              "item859",
+              "item856",
+              "item861"
+            ]
+          },
+          "2": {
+            "id": "enemy382,enemy382",
+            "startEnemyId": "382,382",
+            "bossId": "enemy382,enemy382",
+            "name": "Jin (Hard)",
+            "rewards": [
+              "item859",
+              "item852",
+              "item861"
+            ]
+          },
+          "3": {
+            "id": "enemy383,enemy383",
+            "startEnemyId": "383,383",
+            "bossId": "enemy383,enemy383",
+            "name": "Hanzo (Hard)",
+            "rewards": [
+              "item859",
+              "item853",
+              "item861"
+            ]
+          },
+          "4": {
+            "id": "enemy384,enemy384",
+            "startEnemyId": "384,384",
+            "bossId": "enemy384,enemy384",
+            "name": "Suzune (Hard)",
+            "rewards": [
+              "item859",
+              "item854",
+              "item861"
+            ]
+          },
+          "5": {
+            "id": "enemy385,enemy385",
+            "startEnemyId": "385,385",
+            "bossId": "enemy385,enemy385",
+            "name": "Shin'ichi (Hard)",
+            "rewards": [
+              "item859",
+              "item855",
+              "item861"
+            ]
+          }
+        },
+        "rewards": [
+          "item859",
+          "item856",
+          "item861"
+        ]
+      }
+    ]
+  },
+  "minigame": {
+    "panel": "Panel_christmas_2015_MinigameCover",
+    "popup": "Popup_christmas_2015_mini_game",
+    "status": {
+      "service": "ChristmasEvent2015.getMiniGameStatus",
+      "params": [
+        "{sessionKey}"
+      ]
+    },
+    "start": {
+      "service": "ChristmasEvent2015.startMiniGame",
+      "params": [
+        "{sessionKey}"
+      ]
+    },
+    "finish": {
+      "service": "ChristmasEvent2015.finishMiniGame",
+      "params": [
+        "{sessionKey}",
+        "{#resultStatus}",
+        "{stage}",
+        "{finishHash}"
+      ]
+    },
+    "resultStatus": 0,
+    "stage": "1",
+    "quotaKeys": [
+      "remain_heart",
+      "remaining_heart",
+      "remain_stocking",
+      "remain_ammo",
+      "remaining_ammo",
+      "ammo",
+      "ammo_remain",
+      "remain_bullet"
+    ],
+    "fastDelayMs": 600,
+    "interDelayMs": 750,
+    "maxRetries": 3,
+    "retryDelayMs": 1200,
+    "rewards": [
+      "item930",
+      "item931"
+    ]
+  },
+  "gacha": {
+    "panel": "Panel_Christmas_2014_Gashapon",
+    "eventId": "christmas2014",
+    "coinItem": "item859",
+    "coinsPerDraw": 5,
+    "drawType": "coin",
+    "allowedDrawTypes": [
+      "coin",
+      "ticket"
+    ],
+    "forbiddenDrawTypes": [
+      "gold",
+      "token",
+      "tokens",
+      "crystal",
+      "crystals"
+    ],
+    "serverSlot": "1",
+    "drawCount": 1,
+    "status": {
+      "service": "Gashapon.returnGashaponPool",
+      "params": [
+        "{sessionKey}",
+        "christmas2014"
+      ]
+    },
+    "draw": {
+      "service": "Gashapon.playGashapon",
+      "params": [
+        "{sessionKey}",
+        "{drawType}",
+        "{serverSlot}",
+        "{#drawCount}",
+        "{drawHash}",
+        "{username}",
+        "{#level}",
+        "{playerId}",
+        "{eventId}"
+      ]
+    },
+    "currencyKeys": [
+      "gacha_coin",
+      "xmas_coin",
+      "christmas_coin",
+      "remain_coin",
+      "remaining_coin",
+      "coin",
+      "coins",
+      "ticket",
+      "tickets"
+    ],
+    "interDelayMs": 600,
+    "maxRetries": 3,
+    "itemNames": {
+      "wpn64": "Lollipop",
+      "wpn65": "Candy Stick",
+      "wpn66": "Wreath of Leaf",
+      "wpn67": "Turkey Leg",
+      "wpn342": "Harp",
+      "wpn343": "Fairy Stick",
+      "wpn344": "Fairy Stick",
+      "wpn345": "Fairy Stick",
+      "wpn346": "Candlestick",
+      "wpn347": "Candlestick",
+      "wpn348": "Candlestick",
+      "wpn349": "Giant Spoon",
+      "wpn350": "Giant Fork",
+      "wpn351": "Giant Knive",
+      "wpn352": "Frozen Kunai",
+      "wpn353": "Frozen Shuriken",
+      "wpn354": "Frozen Ninjato",
+      "wpn805": "Freeze Grain Great Sword",
+      "wpn806": "Swallow Soul Sickle",
+      "wpn807": "Fairy Magic Wand",
+      "wpn808": "Nicolas Sword",
+      "wpn809": "Icy Pike Sword",
+      "wpn810": "Metallic Kunai",
+      "wpn811": "Mystic Magnifying glass",
+      "wpn942": "Real Christmas Tree Sword",
+      "wpn943": "Christmas Scepter",
+      "wpn946": "Christmas Star Scepter",
+      "wpn948": "Frozen Claw",
+      "wpn949": "Frozen Dart",
+      "wpn950": "Super Christmas Tree Sword",
+      "wpn951": "New Christmas Tree Sword",
+      "wpn952": "Christmas Tree Sword",
+      "wpn1029": "Sword of Ice",
+      "wpn1030": "Yukihashi Sword",
+      "wpn1031": "Kokumo Sword",
+      "skill310": "Kinjutsu: Battle Soul Jutsu",
+      "skill334": "Kinjutsu: Kizui Kimama",
+      "skill376": "Kinjutsu : Dark Mind Inner Explosion",
+      "skill377": "Kinjutsu : Dark Mind Body Restriction",
+      "skill381": "Kinjutsu: Ultimate Pandora Box",
+      "skill441": "Bone Carnage Technique",
+      "skill442": "Shadow Hundred Combo",
+      "skill489": "Kinjutsu: Black Friday Punch",
+      "skill521": "Festive Shock",
+      "skill552": "Energy Snowball Attack",
+      "skill608": "Kinjutsu: Advanced Christmas Box",
+      "set64": "Xmas Suit",
+      "set67": "Xmas Battle Robe",
+      "set319": "Angel Robe",
+      "set321": "Christmas Suit",
+      "set323": "Christmas Suit",
+      "set325": "Christmas Suit",
+      "set327": "Christmas Suit",
+      "set329": "Reindeer Costume",
+      "set331": "Reindeer Costume",
+      "set333": "Reindeer Costume",
+      "set335": "Reindeer Costume",
+      "set337": "Christmas Tree Outfit",
+      "set339": "Christmas Tree Outfit",
+      "set341": "Christmas Tree Outfit",
+      "set343": "Christmas Tree Outfit",
+      "set351": "Snowman Costume",
+      "set353": "Snowman Costume",
+      "set355": "Snowman Costume",
+      "set357": "Snowman Costume",
+      "set1154": "Classic X'mas Suit",
+      "set1168": "Multi-function Coat",
+      "set1864": "Stylish Christmas Set",
+      "set1866": "Shadows Ninja Set",
+      "set1865": "Stylish Christmas Set",
+      "set1867": "Shadows Ninja Set",
+      "item41": "Military HP Medicine",
+      "item42": "Advance Military HP Medicine",
+      "item44": "Secret Military HP Medicine",
+      "item45": "Military CP Medicine",
+      "item46": "Advance Military CP Medicine",
+      "item48": "Secret Military CP Medicine",
+      "item64": "Fire Gan",
+      "item66": "Earth Gan",
+      "item68": "Lava Gan",
+      "item69": "Wind Gan",
+      "item71": "Thunder Gan",
+      "item75": "Thunderclap Gan",
+      "item76": "Ice Gan",
+      "item77": "Storm Gan",
+      "item78": "Flame Eye Gan",
+      "item82": "Water Gan",
+      "item84": "Eye Gan",
+      "item87": "Green Pepper Gan",
+      "item88": "Red Pepper Gan",
+      "item89": "Black Pepper Gan",
+      "item503": "Secret scroll of wisdom",
+      "item509": "Kari Badge",
+      "item859": "Christmas Gacha Coin",
+      "back280": "Fairy Wings",
+      "back281": "Extra Large Presents Bag",
+      "back282": "Holiday Doll",
+      "back283": "Blessed Kitty",
+      "back384": "Jingle Bell",
+      "back385": "Christmas Stick",
+      "back386": "Christmas Wreath",
+      "back389": "Santa Gift Bag",
+      "back390": "Christmas Trumpet",
+      "back391": "Christmas Deer",
+      "back392": "Christmas Chimney",
+      "back393": "Ninja Snowman",
+      "back394": "Cheerful Snowman",
+      "back395": "Bell of Fortune",
+      "back396": "Magical Wreath",
+      "back397": "Ninja's Stocking",
+      "back398": "Sweet Treat",
+      "back400": "Choco Tama",
+      "back401": "Nutcracker",
+      "back402": "Drum of Euphoria",
+      "back403": "Bear of Affection",
+      "back472": "Lovely Santa Bag",
+      "back475": "MegaJingleBell",
+      "hair17": "Limited hairstyle for Christmas 2026!",
+      "hair65": "Limited hairstyle for Christmas 2026! (Premium User Only)",
+      "hair67": "Limited hairstyle for Christmas 2026!",
+      "hair69": "Limited hairstyle for Christmas 2026!",
+      "hair71": "Limited hairstyle for Christmas 2026!",
+      "hair73": "Limited hairstyle for Christmas 2026!",
+      "hair75": "Limited hairstyle for Christmas 2026!",
+      "hair77": "Limited hairstyle for Christmas 2026!",
+      "hair79": "Limited hairstyle for Christmas 2026!",
+      "hair81": "Limited hairstyle for Christmas 2026!",
+      "hair83": "Limited hairstyle for Christmas 2026!",
+      "hair85": "Limited hairstyle for Christmas 2026!",
+      "hair87": "Limited hairstyle for Christmas 2026!",
+      "hair89": "Limited hairstyle for Christmas 2026!",
+      "hair91": "Limited hairstyle for Christmas 2026!",
+      "hair93": "Limited hairstyle for Christmas 2026!",
+      "hair95": "Limited hairstyle for Christmas 2026!",
+      "hair97": "Limited hairstyle for Christmas 2026!",
+      "hair315": "Classic hairstyle for X'mas!",
+      "hair321": "2026 Christmas Package",
+      "hair545": "Shadow Fox Ninja Mask",
+      "hair546": "Shadow Fox Ninja Mask",
+      "hair551": "Battle Penguin Hat",
+      "hair553": "Cool Earmuffs Style",
+      "pet7": "Pet Shika",
+      "pet19": "Pet Yukidaruma",
+      "pet69": "Pet Shika"
+    }
+  },
+  "materialNames": {
+    "item852": "Red Christmas Ball",
+    "item853": "Blue Christmas Ball",
+    "item854": "Christmas Candy",
+    "item855": "Christmas Sock",
+    "item856": "Lucky Star",
+    "item857": "Evil Ninja Blood",
+    "item858": "Evil Ninja Badge",
+    "item859": "Christmas Gacha Coin",
+    "item860": "Ice Kunai",
+    "item861": "Key of Limbo",
+    "item930": "Christmas Hat",
+    "item931": "Snow Shovel"
+  }
+}

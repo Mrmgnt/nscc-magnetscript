@@ -13,6 +13,7 @@
     "captcha:normalize": "node tools/normalize_captcha_logs.js",
     "pvp:test": "node ns_pvp_duel.test.js",
     "thanksgiving:test": "node ns_thanksgiving.test.js",
+    "christmas:test": "node ns_christmas.test.js",
     "daily:test": "node ns_daily_login.test.js"
   },
   "dependencies": {

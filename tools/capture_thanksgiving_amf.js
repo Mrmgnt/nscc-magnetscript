@@ -26,9 +26,6 @@ const { importCapture, decodeJsonlCapture } = require('./import_thanksgiving_saz
 
 const LOGS_DIR = path.join(__dirname, '..', 'logs');
 const CERT_DIR = path.join(LOGS_DIR, 'cert');
-const OUT_JSONL = path.join(LOGS_DIR, 'thanksgiving_amf_capture.jsonl');
-const OUT_META = path.join(LOGS_DIR, 'thanksgiving_amf_capture_meta.json');
-const OUT_DECODED = path.join(LOGS_DIR, 'thanksgiving_amf_decoded.json');
 const REG_PATH = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';
 const TARGET_AMF_HOST = 'amf.ninjasaga.cc';
 const PFX_PASS = 'nscc-capture-local';
@@ -46,8 +43,41 @@ function parseArgs(argv) {
         else if (a === '--port' && argv[i + 1]) opts.port = Math.max(1024, parseInt(argv[++i], 10) || 8888);
         else if (a === '--duration' && argv[i + 1]) opts.durationSec = Math.max(10, parseInt(argv[++i], 10) || 300);
         else if (a === '--no-system-proxy') opts.useSystemProxy = false;
+        else if (a === '--event' && argv[i + 1]) opts.event = String(argv[++i]).replace(/[^a-z0-9_-]/gi, '-').toLowerCase() || 'event';
     }
     return opts;
+}
+
+function getEventInstructions(eventSlug) {
+    const slug = String(eventSlug || 'thanksgiving').toLowerCase();
+    if (slug.includes('christmas') || slug.includes('xmas')) {
+        return [
+            '  1. Buka / restart ninja_saga.exe sekarang.',
+            '  2. Masuk Event Christmas -> cek status -> battle Mystery & Hard -> mini-game -> status gacha -> 1x draw coin/ticket event.',
+            '  3. Tekan [Q] atau [Ctrl+C] jika sudah selesai untuk decode & restore proxy.'
+        ];
+    }
+    if (slug !== 'thanksgiving') {
+        return [
+            '  1. Buka / restart ninja_saga.exe sekarang.',
+            `  2. Masuk Event (${slug}) -> cek status -> battle -> mini-game -> gacha.`,
+            '  3. Tekan [Q] atau [Ctrl+C] jika sudah selesai untuk decode & restore proxy.'
+        ];
+    }
+    return [
+        '  1. Buka / restart ninja_saga.exe sekarang.',
+        '  2. Masuk Event Thanksgiving -> cek status -> lawan 5 musuh -> mini-game -> werewolf.',
+        '  3. Tekan [Q] atau [Ctrl+C] jika sudah selesai untuk decode & restore proxy.'
+    ];
+}
+
+function getOutputPaths(event) {
+    const prefix = (event || 'thanksgiving') + '_amf';
+    return {
+        jsonl: path.join(LOGS_DIR, prefix + '_capture.jsonl'),
+        meta: path.join(LOGS_DIR, prefix + '_capture_meta.json'),
+        decoded: path.join(LOGS_DIR, prefix + '_decoded.json')
+    };
 }
 
 function queryRegValue(name) {
@@ -164,8 +194,9 @@ function startProxyCapture(opts) {
     }
 
     fs.mkdirSync(LOGS_DIR, { recursive: true });
+    const output = getOutputPaths(opts.event || 'thanksgiving');
     const secureContext = ensureLocalCertificates();
-    const stream = fs.createWriteStream(OUT_JSONL, { flags: 'w' });
+    const stream = fs.createWriteStream(output.jsonl, { flags: 'w' });
     const upstreamAgent = new https.Agent({ keepAlive: true });
     let capturedCount = 0;
     let proxyBackup = null;
@@ -311,22 +342,22 @@ function startProxyCapture(opts) {
         stream.end(() => {
             let decodedCount = 0;
             try {
-                const decoded = decodeJsonlCapture(OUT_JSONL);
-                fs.writeFileSync(OUT_DECODED, JSON.stringify(decoded, null, 2));
+                const decoded = decodeJsonlCapture(output.jsonl);
+                fs.writeFileSync(output.decoded, JSON.stringify(decoded, null, 2));
                 decodedCount = decoded.totalAmfCalls;
             } catch (_) { }
-            fs.writeFileSync(OUT_META, JSON.stringify({
+            fs.writeFileSync(output.meta, JSON.stringify({
                 status: 'finished',
                 reason,
                 finishedAt: new Date().toISOString(),
                 capturedCount,
                 decodedCount,
-                out: OUT_JSONL,
-                decodedOut: OUT_DECODED
+                out: output.jsonl,
+                decodedOut: output.decoded
             }, null, 2));
             console.log(`[i] Capture selesai (${reason}). Total request terekam: ${capturedCount}, terdecode: ${decodedCount}`);
-            console.log(`    Raw JSONL : ${OUT_JSONL}`);
-            console.log(`    Decoded   : ${OUT_DECODED}`);
+            console.log(`    Raw JSONL : ${output.jsonl}`);
+            console.log(`    Decoded   : ${output.decoded}`);
             try { proxyServer.close(); } catch (_) { }
             try { mitmServer.close(); } catch (_) { }
             process.exit(0);
@@ -338,29 +369,31 @@ function startProxyCapture(opts) {
             proxyBackup = readWindowsProxyBackup();
             setWindowsProxy(`127.0.0.1:${opts.port}`);
         }
-        fs.writeFileSync(OUT_META, JSON.stringify({
+        fs.writeFileSync(output.meta, JSON.stringify({
             status: 'recording',
             mode: 'air-https-proxy',
             proxy: `127.0.0.1:${opts.port}`,
             targetHost: TARGET_AMF_HOST,
             startedAt: new Date().toISOString(),
-            out: OUT_JSONL
+            out: output.jsonl
         }, null, 2));
 
+        const eventSlug = opts.event || 'thanksgiving';
         console.log('======================================================================');
-        console.log('          CAPTURE AMF RUNTIME AIR (PROXY LOKAL WINDOWS)');
+        console.log(`       CAPTURE AMF EVENT (${eventSlug.toUpperCase()}) - PROXY LOKAL WINDOWS`);
         console.log('======================================================================');
         console.log(`Proxy aktif   : 127.0.0.1:${opts.port}`);
         console.log(`Target intercept: https://${TARGET_AMF_HOST}/ (host lain bypass langsung)`);
-        console.log(`Output raw    : ${OUT_JSONL}`);
+        console.log(`Output raw    : ${output.jsonl}`);
+        console.log(`Output decode : ${output.decoded}`);
         console.log(`Durasi maks   : ${opts.durationSec} detik`);
         console.log('');
         console.log('Langkah:');
-        console.log('  1. Buka / restart ninja_saga.exe sekarang.');
-        console.log('  2. Masuk Event Thanksgiving -> cek status -> lawan 5 musuh -> mini-game -> werewolf.');
-        console.log('  3. Tekan [Q] atau [Ctrl+C] jika sudah selesai untuk decode & restore proxy.');
+        for (const stepLine of getEventInstructions(eventSlug)) {
+            console.log(stepLine);
+        }
         console.log('  Alternatif: jika game menolak sertifikat lokal, rekam via Fiddler Classic (.saz)');
-        console.log('  lalu jalankan: node tools/import_thanksgiving_saz.js <file.saz>');
+        console.log(`  lalu jalankan: node tools/capture_event_amf.js --event ${eventSlug} --import <file.saz>`);
         console.log('======================================================================\n');
 
         const timer = setTimeout(() => cleanupAndFinish('timeout'), opts.durationSec * 1000);
@@ -392,7 +425,8 @@ function startProxyCapture(opts) {
 if (require.main === module) {
     const opts = parseArgs(process.argv.slice(2));
     if (opts.importPath) {
-        const { report, outPath } = importCapture(opts.importPath);
+        const targetDecoded = opts.event ? getOutputPaths(opts.event).decoded : undefined;
+        const { report, outPath } = importCapture(opts.importPath, targetDecoded);
         console.log(`Import selesai: ${report.totalAmfCalls} AMF call (${report.eventCallCount} non-boilerplate) -> ${outPath}`);
     } else {
         try {
@@ -404,4 +438,4 @@ if (require.main === module) {
     }
 }
 
-module.exports = { parseArgs };
+module.exports = { parseArgs, getOutputPaths, getEventInstructions, startProxyCapture };

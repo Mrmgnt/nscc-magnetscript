@@ -1,0 +1,42 @@
+[
+  {
+    "ok": true,
+    "startedAt": "2026-12-01T15:01:25.588Z",
+    "endedAt": "2026-12-01T15:01:30.148Z",
+    "user": "Mrmgnt1",
+    "charId": "00084612",
+    "charName": "Uzumaki Magnet",
+    "mode": "status",
+    "summary": "Heart 5/5 | Key 0 | Stocking 5/5 | Coin 0"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-01T15:01:30.211Z",
+    "endedAt": "2026-12-01T15:02:26.468Z",
+    "user": "Mrmgnt1",
+    "charId": "00084612",
+    "charName": "Uzumaki Magnet",
+    "mode": "full",
+    "summary": "Battle: 5x | Mini-game: 5x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-01T16:03:06.182Z",
+    "endedAt": "2026-12-01T16:03:10.497Z",
+    "user": "Mrmgnt",
+    "charId": "00086725",
+    "charName": "GOKU",
+    "mode": "gacha",
+    "summary": "Gacha: 0x (Sisa Coin: 0)"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-01T16:03:10.556Z",
+    "endedAt": "2026-12-01T16:03:32.071Z",
+    "user": "Mrmgnt",
+    "charId": "00086725",
+    "charName": "GOKU",
+    "mode": "battle",
+    "summary": "Battle: 0x [STOP: Key of Limbo / syarat item Mystery belum cukup (mode Mystery Only)]"
+  }
+]

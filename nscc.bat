@@ -100,8 +100,9 @@ echo         3. Eudemon Dragon Saja (Auto 3x Emblem / 1x Free Sampai Habis)
 echo         4. Hunting House Saja (Auto Claim 5/10 Tiket + Battle Boss / Claim)
 echo         5. Menu Gabungan Hunting House ^& Eudemon Dragon (Semua Mode)
 echo.
-echo   [ 2 ] EVENT THANKSGIVING 2026
-echo         6. Thanksgiving Event (Battle / Wolf Mini-game / Full Automate Loop 15m)
+echo   [ 2 ] EVENT SEASONAL ^(THANKSGIVING ^& CHRISTMAS 2026^)
+echo         6. Thanksgiving Event 2026 ^(Battle / Wolf Mini-game / Full Automate Loop 15m^)
+echo        20. Christmas Event 2026 ^(Auto Battle / Mini-game / Gacha / Daily+Full Loop 15m^)
 echo.
 echo   [ 3 ] MISI ^& GRINDING LEVEL
 echo         7. Misi Grade S (Auto Selesaikan Misi 1-4 Sampai Energi Habis)
@@ -125,7 +126,7 @@ echo.
 echo         0. Keluar
 echo ======================================================================
 set "PILIH="
-set /p "PILIH=Pilih menu [0-19]: "
+set /p "PILIH=Pilih menu [0-20]: "
 
 if "%PILIH%"=="1" goto DAILY
 if "%PILIH%"=="2" goto TRAIN
@@ -146,6 +147,7 @@ if "%PILIH%"=="16" goto GANTI
 if "%PILIH%"=="17" goto PVPDUEL
 if "%PILIH%"=="18" goto COOPCERBERUS
 if "%PILIH%"=="19" goto ACADEMYJUTSU
+if "%PILIH%"=="20" goto CHRISTMAS
 if "%PILIH%"=="0" goto END
 goto MENU
 
@@ -167,12 +169,14 @@ echo     5. Jatah Harian + Thanksgiving Wolf Mini-game
 echo     6. Jatah Harian + Thanksgiving Full Event (Sekali Jalan)
 echo     7. FULL AUTOMATE Harian + Event Loop Tiap 15 Menit (Battle + Wolf Loop)
 echo     8. Klaim Login Harian Saja (Absen + Calendar + Scratch Gratis + Token)
+echo     9. Jatah Harian Full + Full Christmas 2026 (Sekali Jalan)
+echo    10. FULL AUTOMATE Harian + Christmas 2026 Loop Tiap 15 Menit
 echo     0. Kembali ke Menu Utama
 echo.
 echo   Tips: Tekan [Q] atau [Ctrl+C] kapan saja untuk berhenti ke menu.
 echo.
 set "DOPT="
-set /p "DOPT=Pilih mode [0-8, Enter = 1]: "
+set /p "DOPT=Pilih mode [0-10, Enter = 1]: "
 if "%DOPT%"=="" set "DOPT=1"
 if "%DOPT%"=="0" goto MENU
 echo.
@@ -199,6 +203,10 @@ if "%DOPT%"=="1" (
   node ns_daily.js --pure --with-thanksgiving-full --loop-event
 ) else if "%DOPT%"=="8" (
   node ns_daily_login.js
+) else if "%DOPT%"=="9" (
+  node ns_daily.js --pure --with-christmas-full
+) else if "%DOPT%"=="10" (
+  node ns_daily.js --pure --with-christmas-full --loop-event
 ) else (
   node ns_daily.js --pure
 )
@@ -349,6 +357,75 @@ if "%TG_OPT%"=="8" node ns_thanksgiving.js lucky-draw
 echo.
 pause
 goto THANKSGIVING
+
+:CHRISTMAS
+cls
+echo ======================================================================
+echo                       CHRISTMAS EVENT 2026
+echo                     cc: MagnetScript(Razki)
+echo ======================================================================
+echo   1. Cek Status Event Christmas
+echo   2. Auto Battle Christmas ^(Submenu: Auto Priority / Mystery Only / Hard Only / Status^)
+echo   3. Auto Mini-game Christmas ^(Sampai Kuota Habis^)
+echo   4. Auto Gacha Christmas ^(Coin/Ticket Event Saja - Tanpa Gold/Token/Crystal^)
+echo   5. Full Christmas Event ^(Battle + Mini-game + Gacha^)
+echo   6. Full Christmas Event ^[AUTO-LOOP TIAP 15 MENIT^]
+echo   7. Daily Full + Christmas Full ^(Akun Aktif - Sekali Jalan^)
+echo   8. Daily Full + Christmas Full ^[AUTO-LOOP EVENT TIAP 15 MENIT^]
+echo   9. Multi-Account ^(accounts.txt^): Daily Full + Christmas Full ^[LOOP 15m^]
+echo  10. Multi-Account ^(accounts.txt^): Full Christmas Event ^[LOOP 15m^]
+echo   0. Kembali ke Menu Utama
+echo.
+echo   Catatan: Tier Normal tidak pernah dijalankan dalam mode apa pun.
+echo   Tips: Tekan [Q] atau [Ctrl+C] kapan saja untuk berhenti ke menu.
+echo.
+set "XMAS_OPT="
+set /p "XMAS_OPT=Pilih mode [0-10, default: 6]: "
+if "%XMAS_OPT%"=="" set "XMAS_OPT=6"
+if "%XMAS_OPT%"=="0" goto MENU
+if "%XMAS_OPT%"=="1" node ns_christmas.js status
+if "%XMAS_OPT%"=="2" goto CHRISTMAS_BATTLE
+if "%XMAS_OPT%"=="3" node ns_christmas.js minigame
+if "%XMAS_OPT%"=="4" node ns_christmas.js gacha
+if "%XMAS_OPT%"=="5" node ns_christmas.js full
+if "%XMAS_OPT%"=="6" node ns_christmas.js loop full
+if "%XMAS_OPT%"=="7" node ns_daily.js --pure --with-christmas-full
+if "%XMAS_OPT%"=="8" node ns_daily.js --pure --with-christmas-full --loop-event
+if "%XMAS_OPT%"=="9" node ns_multi_manager.js daily_christmas_full_loop
+if "%XMAS_OPT%"=="10" node ns_multi_manager.js christmas_full_loop
+echo.
+pause
+goto CHRISTMAS
+
+:CHRISTMAS_BATTLE
+cls
+echo ======================================================================
+echo                  AUTO BATTLE CHRISTMAS 2026
+echo                     cc: MagnetScript(Razki)
+echo ======================================================================
+echo   1. Auto Priority Full ^(Mystery bila item cukup, bila tidak langsung Hard^)
+echo   2. Mystery Only
+echo   3. Hard Only
+echo   4. Status
+echo   5. Auto-Loop 15 Menit: Auto Priority Full ^(Mystery ^> Hard^)
+echo   6. Auto-Loop 15 Menit: Hard Only
+echo   0. Kembali
+echo.
+echo   Catatan: Tier Normal tidak pernah dijalankan dalam mode apa pun.
+echo.
+set "XMAS_BATTLE_OPT="
+set /p "XMAS_BATTLE_OPT=Pilih mode [0-6, default: 1]: "
+if "%XMAS_BATTLE_OPT%"=="" set "XMAS_BATTLE_OPT=1"
+if "%XMAS_BATTLE_OPT%"=="0" goto CHRISTMAS
+if "%XMAS_BATTLE_OPT%"=="1" node ns_christmas.js battle
+if "%XMAS_BATTLE_OPT%"=="2" node ns_christmas.js battle --tier mystery
+if "%XMAS_BATTLE_OPT%"=="3" node ns_christmas.js battle --tier hard
+if "%XMAS_BATTLE_OPT%"=="4" node ns_christmas.js status
+if "%XMAS_BATTLE_OPT%"=="5" node ns_christmas.js loop battle
+if "%XMAS_BATTLE_OPT%"=="6" node ns_christmas.js loop battle --tier hard
+echo.
+pause
+goto CHRISTMAS_BATTLE
 
 :GRADES
 cls
