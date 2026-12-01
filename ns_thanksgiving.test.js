@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 
-const { parseStatus, renderParam, isConfigured, loadConfig, parseCliArgs, summarizeBattleReward, parseMaterialCounts, normalizeSkillSet, normalizePetSet, hasGunBlasting, hasNinjaTurkeyPet, parseLuckyGatchaItems, checkWerewolfMaterialSpace, summarizeMiniGameRewards, diffMaterialProgress, claimGunBlastingSkill, buildBattleEnemyQueue, formatTime } = require('./ns_thanksgiving.js');
+const { parseStatus, renderParam, isConfigured, loadConfig, parseCliArgs, summarizeBattleReward, collectSellableBattleItems, sellBattlePrizeItems, parseMaterialCounts, normalizeSkillSet, normalizePetSet, hasGunBlasting, hasNinjaTurkeyPet, parseLuckyGatchaItems, checkWerewolfMaterialSpace, summarizeMiniGameRewards, diffMaterialProgress, claimGunBlastingSkill, buildBattleEnemyQueue, formatTime } = require('./ns_thanksgiving.js');
 const { decodeAmfPacket, parseHttpMessage, dechunkHttpBody } = require('./lib/amf_decoder.js');
 const { readZipEntries, groupRawSessionEntries } = require('./lib/saz_reader.js');
 const { decodeSazFile, decodeJsonlCapture, inspectCryptoParam } = require('./tools/import_thanksgiving_saz.js');
@@ -400,6 +400,41 @@ assert.deepStrictEqual(
     const qDet = buildBattleEnemyQueue(cfg.enemies, 5, fakeRng).map(e => e.id);
     assert.strictEqual(new Set(qDet).size, 5);
     assert.notDeepStrictEqual(qDet, cfg.enemies.map(e => e.id));
+
+    // 8. Test auto-sell battle prize items (keep Turkey Coin item925 only)
+    assert.deepStrictEqual(
+        collectSellableBattleItems(['item918', 'item925', 'item919_2', 'item918', 'skill596', 'xp_30000', 'gold_30000']),
+        [
+            { itemId: 'item918', qty: 2 },
+            { itemId: 'item919', qty: 2 }
+        ]
+    );
+    assert.deepStrictEqual(collectSellableBattleItems(['item925']), []);
+
+    const sellCalls = [];
+    const sellCtx = { sessionKey: 'sk_sell_test' };
+    const sellRes = await sellBattlePrizeItems(
+        sellCtx,
+        ['item918', 'item925', 'item920'],
+        cfg,
+        {
+            amfCall: async (service, params) => {
+                sellCalls.push({ service, params });
+                return { ok: true, body: { status: 1 } };
+            }
+        }
+    );
+    assert.strictEqual(sellRes.sold.length, 2);
+    assert.strictEqual(sellRes.failed.length, 0);
+    assert.strictEqual(sellCalls.length, 2);
+    assert.strictEqual(sellCalls[0].service, 'CharacterDAO.sellItem');
+    assert.strictEqual(sellCalls[0].params[0], 'sk_sell_test');
+    assert.strictEqual(sellCalls[0].params[1], 'item918');
+    assert.strictEqual(sellCalls[0].params[3], 1);
+    assert.strictEqual(sellCalls[1].service, 'CharacterDAO.sellItem');
+    assert.strictEqual(sellCalls[1].params[1], 'item920');
+    assert.strictEqual(sellCalls[1].params[3], 1);
+    assert.notStrictEqual(sellCalls[0].params[2], sellCalls[1].params[2]);
 
     console.log('ns_thanksgiving.test.js OK');
 })();

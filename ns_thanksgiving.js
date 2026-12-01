@@ -125,6 +125,13 @@ const MATERIAL_LIMIT_EMBLEM = 100;
 const GUN_BLASTING_REQUIREMENTS = { '923': 40, '924': 30 };
 const GUN_BLASTING_SKILL_ID = 'skill596';
 const NINJA_TURKEY_PET_SWF = 'pet_160';
+const TURKEY_COIN_ITEM_ID = 'item925';
+
+function nextSequenceHash(context) {
+    const nextSeq = (Number(context && context._amfSeq) || 0) + 1;
+    if (context) context._amfSeq = nextSeq;
+    return c.getHash(context.sessionKey, String(nextSeq));
+}
 
 function parseMaterialCounts(raw) {
     const mat = {};
@@ -386,6 +393,42 @@ function summarizeBattleReward(body, config) {
     return { xp, gold, items, rawReward: rewards, rewardGet: itemsRaw };
 }
 
+function collectSellableBattleItems(rewardGet = []) {
+    const counts = {};
+    for (const entry of (Array.isArray(rewardGet) ? rewardGet : [])) {
+        const raw = String(entry || '').trim();
+        if (!/^item\d+/i.test(raw)) continue;
+        const m = raw.match(/^(item\d+)(?:[_:](\d+))?$/i);
+        if (!m) continue;
+        const itemId = m[1].toLowerCase();
+        if (itemId === TURKEY_COIN_ITEM_ID) continue;
+        const qty = m[2] ? Math.max(1, Number(m[2]) || 1) : 1;
+        counts[itemId] = (counts[itemId] || 0) + qty;
+    }
+    return Object.entries(counts).map(([itemId, qty]) => ({ itemId, qty }));
+}
+
+async function sellBattlePrizeItems(context, rewardGet, config = loadConfig(), options = {}) {
+    const toSell = collectSellableBattleItems(rewardGet);
+    if (!toSell.length) return { sold: [], failed: [] };
+    const materialNames = (config && config.materialNames) || {};
+    const sold = [];
+    const failed = [];
+    const amfCall = options.amfCall || amfWithRetry;
+
+    for (const { itemId, qty } of toSell) {
+        const seqHash = nextSequenceHash(context);
+        const res = await amfCall('CharacterDAO.sellItem', [context.sessionKey, itemId, seqHash, qty]);
+        const label = materialNames[itemId] ? `${materialNames[itemId]} (${itemId})` : itemId;
+        if (res && res.ok) {
+            sold.push({ itemId, qty, label });
+        } else {
+            failed.push({ itemId, qty, label, error: (res && res.error) || 'unknown error' });
+        }
+    }
+    return { sold, failed };
+}
+
 async function executeOneBattle(context, enemy, config = loadConfig(), options = {}) {
     const sk = context.sessionKey;
     const battleCfg = config.battle || {};
@@ -527,7 +570,11 @@ async function runBattle(context, config = loadConfig(), options = {}) {
     let battles = 0;
     let totalXp = 0;
     let totalGold = 0;
+    let totalSold = 0;
     const rewards = [];
+    const shouldSellPrizes = options.sellBattlePrizes !== undefined
+        ? Boolean(options.sellBattlePrizes)
+        : hasNinjaTurkeyPet(context);
 
     for (let i = 0; i < limit; i++) {
         const enemy = targetEnemy || enemyQueue[i];
@@ -545,11 +592,22 @@ async function runBattle(context, config = loadConfig(), options = {}) {
         const itemText = bRes.items.length ? bRes.items.join(', ') : '-';
         line(`  [Battle #${battles}/${limit}] ${enemy.name} (${enemy.id}) OK | Heart: ${curHeart}/${status.heartMax} | Item: ${itemText} | +${bRes.xp.toLocaleString('id-ID')} XP, +${bRes.gold.toLocaleString('id-ID')} Gold`);
 
+        if (shouldSellPrizes && bRes.rewardGet && bRes.rewardGet.length) {
+            const sellRes = await sellBattlePrizeItems(context, bRes.rewardGet, config, options);
+            if (sellRes.sold.length) {
+                totalSold += sellRes.sold.reduce((sum, x) => sum + x.qty, 0);
+                line(`    └─ [AUTO SELL] Terjual: ${sellRes.sold.map(x => `${x.label} x${x.qty}`).join(', ')}`);
+            }
+            if (sellRes.failed.length) {
+                line(`    └─ [SELL WARN] Gagal jual: ${sellRes.failed.map(x => `${x.label} x${x.qty} (${x.error})`).join(', ')}`);
+            }
+        }
+
         if (i < limit - 1 && interDelayMs > 0) await sleep(interDelayMs);
     }
 
     status = await getBattleStatus(context, config);
-    return { battles, totalXp, totalGold, status, rewards };
+    return { battles, totalXp, totalGold, totalSold, status, rewards };
 }
 
 async function claimGunBlastingSkill(context, matAfter, ownedSkills, options = {}) {
@@ -888,18 +946,8 @@ async function runForAccount(user, pass, slotOrId, mode, config = loadConfig(), 
         line(`Akun: ${user} [${accBadge}] | Karakter: ${context.charName} (Lv.${context.level} | ID: ${context.charId})`);
 
         const isAutoEventMode = ['battle', 'minigame', 'werewolf', 'full'].includes(mode);
-        if (isAutoEventMode && hasNinjaTurkeyPet(context) && !options.force) {
-            line('  └─ [SKIP] Auto Event dilewati — karakter sudah memiliki Pet Ninja Turkey (pet_160).');
-            const skippedRes = {
-                skipped: true,
-                skippedReason: 'ninja_turkey_already_owned',
-                battles: 0,
-                minigames: 0,
-                draws: 0
-            };
-            const entry = { ok: true, startedAt, endedAt: new Date().toISOString(), user, charId: context.charId, charName: context.charName, mode, result: skippedRes };
-            appendReport(entry);
-            return entry;
+        if (isAutoEventMode && hasNinjaTurkeyPet(context)) {
+            line('  ├─ [INFO] Pet Ninja Turkey (pet_160) sudah dimiliki — tetap battle & auto jual item prize selain Turkey Coin (item925).');
         }
 
         let result;
@@ -1164,7 +1212,7 @@ async function main() {
         console.log('                  STATUS EVENT THANKSGIVING 2026');
         console.log('======================================================================');
         console.log(` Karakter         : ${result.charName} (${result.charId})`);
-        console.log(` Pet Ninja Turkey : ${s.hasNinjaTurkey ? 'SUDAH DIMILIKI (Auto Event di-skip)' : 'BELUM DIMILIKI'}`);
+        console.log(` Pet Ninja Turkey : ${s.hasNinjaTurkey ? 'SUDAH DIMILIKI (Tetap battle + auto jual item prize selain Turkey Coin)' : 'BELUM DIMILIKI'}`);
         console.log(` Gun Blasting     : ${s.hasGunBlasting ? 'SUDAH DIMILIKI' : 'BELUM DIMILIKI'}`);
         console.log(` Battle Heart     : ${s.heart}/${s.heartMax} (Refill: ${formatTime(s.battleRefillRemain)})`);
         console.log(` Werewolf Bullet  : ${s.ammo}/${s.bulletMax} (Refill: ${formatTime(s.miniGameRefillRemain)})`);
@@ -1204,6 +1252,9 @@ module.exports = {
     renderParam,
     parseCliArgs,
     summarizeBattleReward,
+    collectSellableBattleItems,
+    sellBattlePrizeItems,
+    nextSequenceHash,
     parseMaterialCounts,
     normalizeSkillSet,
     normalizePetSet,
