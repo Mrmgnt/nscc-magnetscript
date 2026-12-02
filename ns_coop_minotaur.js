@@ -714,14 +714,18 @@ function traceBattleProgress(active, message, selfId, logFn) {
             if (logFn) logFn('TEAMMATE DEAD char=' + id + ' (tim hidup=' + status.alivePlayers.length + '/' + status.totalPlayers + ')');
         }
     }
+    const bossHpText = (status.enemies || [])
+        .filter(e => e.hp != null)
+        .map(e => e.id + ':' + e.hp + (e.maxHp ? '/' + e.maxHp : ''))
+        .join(',');
     if (active.wasSelfDead && message && message.state === 'battle_action' && status.aliveTeammates.length > 0 && logFn) {
         const ba = message.battleAction || {};
         const act = [ba.action, ba.skillId || ba.SENSKILLID || ba.BLSKILLID].filter(Boolean).join(' ');
-        const bossHpText = (status.enemies || [])
-            .filter(e => e.hp != null)
-            .map(e => e.id + ':' + e.hp + (e.maxHp ? '/' + e.maxHp : ''))
-            .join(',');
+        if (bossHpText) active.lastBossHpText = bossHpText;
         logFn('SPECTATE char=' + (message.charId || '?') + (act ? ' ' + act : '') + ' | tim_hidup=' + status.alivePlayers.length + (bossHpText ? ' | bossHP=[' + bossHpText + ']' : ''));
+    } else if (bossHpText && bossHpText !== active.lastBossHpText && logFn) {
+        active.lastBossHpText = bossHpText;
+        logFn('BOSS_HP bossHP=[' + bossHpText + ']');
     }
     return status;
 }
@@ -1425,6 +1429,10 @@ async function runLive(args, account) {
                 }
                 if (message.state === 'battle_finish' || message.state === 'battle_win') {
                     clearBattleTimers(active);
+                    if (Array.isArray(message.syncData) && active.battle) {
+                        active.battle.applySyncData(message.syncData);
+                        traceBattleProgress(active, message, botId, msg => line('  #' + active.match + ' ' + msg));
+                    }
                     const winners = idList(message.winnerIDs || message.winner_ids || message.winners).map(normCharId);
                     active.score = message.score;
                     active.reward = message.reward;
@@ -1984,11 +1992,18 @@ async function runHostRoom(args, account) {
                 const message = messageValue(raw);
                 if (!active || !message) return;
                 trace('battle_msg', message);
-                if (['join', 'init', 'start', 'start_atb'].includes(message.state)) markBattleStarted();
+                if (['join', 'init', 'start', 'start_atb'].includes(message.state)) {
+                    markBattleStarted();
+                    say('  RECV ' + (message.event || '') + '/' + (message.state || ''));
+                }
                 active.battleStates.push(message.state || message.event);
                 if (active.battleStates.length > 400) active.battleStates.shift();
                 if (message.state === 'battle_finish' || message.state === 'battle_win') {
                     clearBattleTimers(active);
+                    if (Array.isArray(message.syncData) && active.battle) {
+                        active.battle.applySyncData(message.syncData);
+                        traceBattleProgress(active, message, hostId, msg => say('  ' + msg));
+                    }
                     const winners = idList(message.winnerIDs || message.winner_ids || message.winners).map(normCharId);
                     const outcome = winners.length ? (winners.includes(hostId) ? 'win' : 'lose') : (message.state === 'battle_win' ? 'win' : 'finish_unknown');
                     active.score = message.score; active.reward = message.reward;

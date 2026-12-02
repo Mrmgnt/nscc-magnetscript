@@ -958,4 +958,178 @@ body.low-gfx-active .bg-backdrop { background: #070b12 !important; }
   .event-time { grid-column: 2; }
   .auth-card { padding: 22px; }
   .auth-header { flex-direction: column; text-align: center; }
+  .cerberus-body { grid-template-columns: 1fr; }
+  .cerberus-art-wrap { max-width: 200px; margin: 0 auto; }
+}
+
+/* ========================
+   CERBERUS LIVE HP MONITOR
+   ======================== */
+.cerberus-panel {
+  border-color: rgba(239, 68, 68, 0.28);
+  background:
+    radial-gradient(circle at 12% 50%, rgba(220, 38, 38, 0.14), transparent 48%),
+    linear-gradient(135deg, rgba(18, 13, 20, 0.92), rgba(15, 23, 36, 0.88));
+}
+
+.cerberus-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.cerberus-eyebrow {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: #fca5a5;
+  margin-bottom: 3px;
+}
+
+.cerberus-title-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cerberus-title-line h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: #fef2f2;
+  letter-spacing: 0.4px;
+}
+
+.cerberus-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+.cerberus-badge.waiting { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+.cerberus-badge.live { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); animation: cerbPulse 1.6s infinite; }
+.cerberus-badge.defeated { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+
+@keyframes cerbPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+}
+
+.cerberus-summary-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(7, 11, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.cerberus-summary-pill strong {
+  font-family: var(--font-mono);
+  color: #fecaca;
+}
+
+.cerberus-updated {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.cerberus-body {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.cerberus-art-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 14px;
+  background: radial-gradient(circle, rgba(220, 38, 38, 0.18) 0%, transparent 72%);
+}
+
+.cerberus-sprite {
+  width: 100%;
+  max-width: 175px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 6px 16px rgba(220, 38, 38, 0.35));
+  user-select: none;
+}
+
+.cerberus-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.cerb-hp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cerb-hp-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.cerb-hp-name {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cerb-hp-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #fecaca;
+}
+
+.cerb-hp-track {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(5, 8, 14, 0.88);
+  border: 1px solid rgba(239, 68, 68, 0.36);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+}
+
+.cerb-hp-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #991b1b 0%, #dc2626 48%, #f97316 100%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cerb-hp-row.low .cerb-hp-fill {
+  background: linear-gradient(90deg, #7f1d1d 0%, #ef4444 65%, #fbbf24 100%);
+}
+
+.cerb-hp-row.dead .cerb-hp-name,
+.cerb-hp-row.dead .cerb-hp-val {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.cerb-hp-row.dead .cerb-hp-track {
+  border-color: rgba(255, 255, 255, 0.1);
 }

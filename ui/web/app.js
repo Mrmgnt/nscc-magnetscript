@@ -94,6 +94,21 @@ function refreshCookieConfigStatus() {
   });
 }
 
+const DEFAULT_CERBERUS_HEADS = [
+  { id: '5330', label: 'Kepala Utama', hp: 128420, maxHp: 128420 },
+  { id: '5331', label: 'Kepala #2', hp: 83620, maxHp: 83620 },
+  { id: '5332', label: 'Kepala #3', hp: 83620, maxHp: 83620 }
+];
+
+function createDefaultCerberusState() {
+  return {
+    active: false,
+    hasLiveData: false,
+    updatedAt: null,
+    heads: DEFAULT_CERBERUS_HEADS.map(h => ({ ...h }))
+  };
+}
+
 const state = {
   gateUnlocked: false,
   isVercel: false,
@@ -113,7 +128,8 @@ const state = {
   expandedTerm: false,
   sseConnected: false,
   collapsedGroups: new Set(),
-  configEditor: { file: 'accounts.txt', rows: [], loserAction: 'pass' }
+  configEditor: { file: 'accounts.txt', rows: [], loserAction: 'pass' },
+  cerberus: createDefaultCerberusState()
 };
 
 const ICON_PATHS = {
@@ -441,7 +457,12 @@ function renderWorkspace() {
   $('activityPanel').classList.toggle('hidden', isEmbed);
   $('gameClientView').classList.toggle('hidden', !isEmbed);
 
-  if (isEmbed) return;
+  if (isEmbed) {
+    $('cerberusMonitor').classList.add('hidden');
+    return;
+  }
+
+  renderCerberusMonitor();
 
   if (action) {
     $('description').textContent = action.desc || `${action.group} · jalankan perintah lewat panel kontrol.`;
@@ -523,13 +544,142 @@ function renderActivity() {
   if (state.autoScroll) feedEl.scrollTop = feedEl.scrollHeight;
 }
 
+function formatHpNum(n) {
+  return Math.max(0, Math.round(Number(n) || 0)).toLocaleString('id-ID');
+}
+
+function isCerberusVisible() {
+  return Boolean(state.cerberus && state.cerberus.active);
+}
+
+function parseCerberusLine(line, at) {
+  let changed = false;
+  if (/\b(?:WIN|LOSE)\s+CERBERUS\b/i.test(line) || /\bRETRY\s*\(/i.test(line) || /\bSERVER\s+(?:force_lobby|destroy_battle)\b/i.test(line) || /\bbattle_(?:win|lose|finish)\b/i.test(line)) {
+    if (state.cerberus.active || state.cerberus.hasLiveData) {
+      state.cerberus = createDefaultCerberusState();
+      return true;
+    }
+    return false;
+  }
+  if (/\bRECV\s+info\/(?:join|init|start|start_atb)\b/i.test(line) || /\bbattle_start\b/i.test(line)) {
+    if (!state.cerberus.active) {
+      state.cerberus = { ...createDefaultCerberusState(), active: true, updatedAt: at || new Date().toISOString() };
+      changed = true;
+    }
+  }
+  const match = line.match(/bossHP=\[([^\]]*)\]/i);
+  if (match) {
+    const rawList = match[1].trim();
+    if (rawList) {
+      const prevById = new Map(state.cerberus.heads.map(h => [String(h.id), h]));
+      const nextHeads = [];
+      const tokens = rawList.split(',').map(s => s.trim()).filter(Boolean);
+      tokens.forEach((tok, idx) => {
+        const m = tok.match(/^([^:]+):([0-9.]+)(?:\/([0-9.]+))?$/);
+        if (!m) return;
+        const id = String(m[1]).trim();
+        const hp = Math.max(0, Number(m[2]));
+        const prev = prevById.get(id) || state.cerberus.heads[idx];
+        const parsedMax = m[3] != null ? Number(m[3]) : null;
+        const maxHp = Number.isFinite(parsedMax) && parsedMax > 0
+          ? parsedMax
+          : (prev && prev.maxHp ? prev.maxHp : Math.max(hp, idx === 0 ? 128420 : 83620));
+        const label = idx === 0 ? 'Kepala Utama' : `Kepala #${idx + 1}`;
+        nextHeads.push({ id, label, hp: Number.isFinite(hp) ? hp : 0, maxHp });
+      });
+      if (nextHeads.length > 0) {
+        while (nextHeads.length < 3) {
+          const fallback = DEFAULT_CERBERUS_HEADS[nextHeads.length];
+          const existing = state.cerberus.heads[nextHeads.length] || fallback;
+          nextHeads.push({ ...existing });
+        }
+        state.cerberus.heads = nextHeads.slice(0, 3);
+        state.cerberus.hasLiveData = true;
+        state.cerberus.active = true;
+        state.cerberus.updatedAt = at || new Date().toISOString();
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+function renderCerberusMonitor() {
+  const panel = $('cerberusMonitor');
+  if (!panel) return;
+  const isEmbed = Boolean(state.selected && state.selected.mode === 'embed');
+  const visible = !isEmbed && isCerberusVisible();
+  panel.classList.toggle('hidden', !visible);
+  if (!visible) return;
+
+  const cerb = state.cerberus;
+  const heads = cerb.heads || DEFAULT_CERBERUS_HEADS;
+  const totalHp = heads.reduce((s, h) => s + Math.max(0, Number(h.hp) || 0), 0);
+  const totalMax = heads.reduce((s, h) => s + Math.max(1, Number(h.maxHp) || 1), 0);
+  const allDead = cerb.hasLiveData && totalHp <= 0;
+
+  const badge = $('cerberusLiveBadge');
+  if (allDead) {
+    badge.className = 'cerberus-badge defeated';
+    badge.textContent = 'DEFEATED';
+  } else if (cerb.hasLiveData) {
+    badge.className = 'cerberus-badge live';
+    badge.textContent = 'LIVE HP';
+  } else if (state.job && (state.job.id === 'coop-join' || state.job.id === 'coop-host')) {
+    badge.className = 'cerberus-badge waiting';
+    badge.textContent = 'MENUNGGU BATTLE';
+  } else {
+    badge.className = 'cerberus-badge waiting';
+    badge.textContent = 'SIAP MONITOR';
+  }
+
+  $('cerberusTotalHp').textContent = `${formatHpNum(totalHp)} / ${formatHpNum(totalMax)}`;
+  $('cerberusLastUpdate').textContent = cerb.hasLiveData && cerb.updatedAt
+    ? `Update ${new Date(cerb.updatedAt).toLocaleTimeString()}`
+    : 'Belum ada data live';
+
+  const barsHost = $('cerberusBars');
+  if (barsHost.children.length !== 3) {
+    barsHost.innerHTML = heads.map((_, idx) => `
+      <div class="cerb-hp-row" data-head-idx="${idx}">
+        <div class="cerb-hp-meta">
+          <span class="cerb-hp-name"></span>
+          <span class="cerb-hp-val"></span>
+        </div>
+        <div class="cerb-hp-track">
+          <div class="cerb-hp-fill"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  heads.slice(0, 3).forEach((h, idx) => {
+    const row = barsHost.children[idx];
+    if (!row) return;
+    const hp = Math.max(0, Number(h.hp) || 0);
+    const maxHp = Math.max(1, Number(h.maxHp) || 1);
+    const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+    const dead = cerb.hasLiveData && hp <= 0;
+    const low = !dead && pct <= 25;
+
+    row.classList.toggle('dead', dead);
+    row.classList.toggle('low', low);
+    row.querySelector('.cerb-hp-name').textContent = `${h.label} (#${h.id})`;
+    row.querySelector('.cerb-hp-val').textContent = `${formatHpNum(hp)} / ${formatHpNum(maxHp)} (${pct.toFixed(1)}%)`;
+    const fill = row.querySelector('.cerb-hp-fill');
+    fill.style.width = `${pct.toFixed(2)}%`;
+  });
+}
+
 function pushLogChunk(entry) {
   const lines = String(entry.text || '')
     .split(/\r?\n/)
     .map(l => stripAnsi(l).trim())
     .filter(l => !isNoiseLine(l));
 
+  let cerberusUpdated = false;
   for (const line of lines) {
+    if (parseCerberusLine(line, entry.at)) cerberusUpdated = true;
     const parsed = classifyEvent(entry.stream, line);
     state.logs.push({
       stream: entry.stream,
@@ -544,6 +694,7 @@ function pushLogChunk(entry) {
   }
   if (state.logs.length > 600) state.logs.splice(0, state.logs.length - 600);
   renderActivity();
+  if (cerberusUpdated) renderCerberusMonitor();
 }
 
 // Config Editor Modal
@@ -758,6 +909,7 @@ function connectSSE() {
     if (state.job && !nextJob) {
       state.lastJobLabel = state.job.label;
       state.lastJobEnded = true;
+      state.cerberus = createDefaultCerberusState();
     }
     if (nextJob) {
       state.lastJobLabel = nextJob.label;
@@ -766,6 +918,7 @@ function connectSSE() {
     state.job = nextJob;
     renderStatus();
     if (state.session.active) renderWorkspace();
+    else renderCerberusMonitor();
   });
 }
 
@@ -834,6 +987,10 @@ $('togglePass').onclick = () => {
 
 $('run').onclick = async () => {
   if (!state.selected) return;
+  if (state.selected.id === 'coop-join' || state.selected.id === 'coop-host') {
+    state.cerberus = createDefaultCerberusState();
+    renderCerberusMonitor();
+  }
   try {
     await call('/api/run', {
       method: 'POST',
@@ -915,9 +1072,11 @@ $('copyLogsBtn').onclick = async () => {
 $('clear').onclick = () => {
   state.logs = [];
   state.lastJobEnded = false;
+  state.cerberus = createDefaultCerberusState();
   $('metricTimer').textContent = '00:00';
   renderStatus();
   renderActivity();
+  renderCerberusMonitor();
 };
 
 $('openConfigSidebarBtn').onclick = () => openConfigModal('accounts.txt');

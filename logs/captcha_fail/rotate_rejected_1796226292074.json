@@ -1,0 +1,31 @@
+{
+  "type": "rotate",
+  "start_angle": 170,
+  "step": 15,
+  "dom": {},
+  "details": {
+    "rotation": {
+      "angle": 80,
+      "score": 0.2541699761715647
+    },
+    "start": 170,
+    "target": 80,
+    "clicks": 6,
+    "useRight": false
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1796226292074",
+    "artifactPrefix": "rotate_rejected_1796226292074",
+    "artifacts": [
+      "rotate_rejected_1796226292074.json",
+      "rotate_rejected_1796226292074_background.png",
+      "rotate_rejected_1796226292074_piece.png",
+      "rotate_rejected_1796226292074_prompt.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
+  }
+}
