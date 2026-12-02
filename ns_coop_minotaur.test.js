@@ -12,8 +12,8 @@ const { normalizeGridTarget, extractGridTarget, gridChallengeText, dataImageSign
 const source = fs.readFileSync(path.join(__dirname, 'ns_coop_minotaur.js'), 'utf8');
 const cut = source.indexOf('\n(async () => {');
 const context = { module: { exports: {} }, require(name) { if (name === 'fs') return fs; if (name === 'os') return os; if (name === 'path') return path; if (name === './nsclient.js') return {}; if (name.includes('ns_pve_socket')) return { PveSocket: {} }; if (name.includes('ns_pve_battle')) return { PveBattle }; if (name.includes('ns_hermes_notify')) return { formatCerberusReport, sendHermesReport }; throw new Error(name); }, console, process: { hrtime: process.hrtime, env: {}, stdout: {} }, setTimeout, clearTimeout };
-vm.runInNewContext(source.slice(0, cut) + '\nmodule.exports = { parseArgs, resolveMinStartEnergy, resolveBattleTimeoutMs, acquireRunLock, isTransientSocketError, hasRequiredEnergy, waitForEnergyRefill, parsePveRankingResponse, extractScoreForChar, findQuestId, buildCharSummaryMap, normalizePlayer, normalizeRoom, pickRoom, scanSummary, countOtherEmblems, hasFullQuickmatchTeam, chooseMinotaurTurn, chooseQuickmatchTurn, chooseCerberusTurn, captchaRetryDecision, describeDeck, normCharId, idList, evaluateLevel, handleBattlePreTurnStep, clearBattleTimers, traceBattleProgress, handleMidBattleLeave, readSelfHp, readSelfResources, tickSelfSkillCooldowns, trackSelfActionOutcome, hasReactiveForcePacket, trackReactiveForce, pickSuperChargesSkill, recordRoomKick, recordLowLevelMaster, isPasswordRejection };', context);
-const { parseArgs, resolveMinStartEnergy, resolveBattleTimeoutMs, acquireRunLock, isTransientSocketError, hasRequiredEnergy, waitForEnergyRefill, parsePveRankingResponse, extractScoreForChar, findQuestId, buildCharSummaryMap, normalizePlayer, normalizeRoom, pickRoom, scanSummary, countOtherEmblems, hasFullQuickmatchTeam, chooseMinotaurTurn, chooseQuickmatchTurn, chooseCerberusTurn, captchaRetryDecision, describeDeck, normCharId, idList, evaluateLevel, handleBattlePreTurnStep, clearBattleTimers, traceBattleProgress, handleMidBattleLeave, readSelfHp, readSelfResources, tickSelfSkillCooldowns, trackSelfActionOutcome, hasReactiveForcePacket, trackReactiveForce, pickSuperChargesSkill, recordRoomKick, recordLowLevelMaster, isPasswordRejection } = context.module.exports;
+vm.runInNewContext(source.slice(0, cut) + '\nmodule.exports = { parseArgs, resolveMinStartEnergy, resolveBattleTimeoutMs, acquireRunLock, isTransientSocketError, hasRequiredEnergy, waitForEnergyRefill, parsePveRankingResponse, extractScoreForChar, findQuestId, buildCharSummaryMap, normalizePlayer, normalizeRoom, pickRoom, scanSummary, countOtherEmblems, hasFullQuickmatchTeam, chooseMinotaurTurn, chooseQuickmatchTurn, chooseCerberusTurn, captchaRetryDecision, describeDeck, normCharId, idList, evaluateLevel, handleBattlePreTurnStep, clearBattleTimers, traceBattleProgress, handleMidBattleLeave, readSelfHp, readSelfResources, tickSelfSkillCooldowns, trackSelfActionOutcome, trackRestrictStatus, isNinjutsuSkill, hasReactiveForcePacket, trackReactiveForce, pickSuperChargesSkill, recordRoomKick, recordLowLevelMaster, isPasswordRejection };', context);
+const { parseArgs, resolveMinStartEnergy, resolveBattleTimeoutMs, acquireRunLock, isTransientSocketError, hasRequiredEnergy, waitForEnergyRefill, parsePveRankingResponse, extractScoreForChar, findQuestId, buildCharSummaryMap, normalizePlayer, normalizeRoom, pickRoom, scanSummary, countOtherEmblems, hasFullQuickmatchTeam, chooseMinotaurTurn, chooseQuickmatchTurn, chooseCerberusTurn, captchaRetryDecision, describeDeck, normCharId, idList, evaluateLevel, handleBattlePreTurnStep, clearBattleTimers, traceBattleProgress, handleMidBattleLeave, readSelfHp, readSelfResources, tickSelfSkillCooldowns, trackSelfActionOutcome, trackRestrictStatus, isNinjutsuSkill, hasReactiveForcePacket, trackReactiveForce, pickSuperChargesSkill, recordRoomKick, recordLowLevelMaster, isPasswordRejection } = context.module.exports;
 assert.equal(parseArgs([]).maxMatches, Infinity);
 assert.equal(parseArgs(['--max-matches', '2']).maxMatches, 2);
 assert.equal(parseArgs(['--host-room']).hostRoom, true);
@@ -81,6 +81,10 @@ assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', 
 assert.equal(captchaRetryDecision({ ok: false, reason: 'challenge_unknown' }).reason, 'challenge_unknown');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'challenge_unknown' }).action, 'reload_captcha');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'grid_target_unknown' }).action, 'reload_captcha');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'verify_lost', failsLeft: null }).action, 'reload_captcha');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'solver_failed' }).action, 'reload_captcha');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: null }).action, 'reload_captcha');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: undefined }).action, 'reload_captcha');
 assert.equal(normalizeGridTarget('KYU   BI'), 'kyubi');
 assert.equal(extractGridTarget('Select all KAZUYA'), 'kazuya');
 assert.equal(extractGridTarget(gridChallengeText({ target_name: 'Select all ROKUBI' })), 'rokubi');
@@ -129,25 +133,27 @@ assert.equal(chooseCerberusTurn([], ['h'], 0).skill, null);
 assert.ok(describeDeck(razq).includes('defense=39,854'));
 const razqNamed = [
     { id: '345', skillId: 'skill345', action: 'skill', name: 'Kinjutsu Five Elements Consuming Seal', damage: 90 },
+    { id: '803', skillId: 'skill803', action: 'skill', name: 'Kinjutsu Extreme Rabbit Boxing', damage: 85 },
     { id: '633', skillId: 'skill633', action: 'skill', name: 'Kinjutsu Thunder Explosion', damage: 80 },
     { id: '629', skillId: 'skill629', action: 'skill', name: 'Kinjutsu Flame Armor', damage: 75 },
     { id: '632', skillId: 'skill632', action: 'skill', name: 'Electric Smash', damage: 70 },
     { id: '3110', skillId: 'skill3110', action: 'senjutsu', name: 'Senjutsu Dragon Sublimation', damage: 60 },
-    { id: '151', skillId: 'skill151', action: 'skill', name: 'Kinjutsu Dance of Fujin', damage: 50 },
     { id: '854', skillId: 'skill854', action: 'skill', name: 'Kinjutsu Advanced Aphrodite Blessing', damage: 40 },
+    { id: '151', skillId: 'skill151', action: 'skill', name: 'Kinjutsu Dance of Fujin', damage: 50 },
+    { id: '596', skillId: 'skill596', action: 'skill', name: 'Kinjutsu Gun Blasting', damage: 35 },
     { id: '39', skillId: 'skill39', action: 'skill', name: 'Kinjutsu Evasion', damage: 30 },
     { id: '652', skillId: 'skill652', action: 'skill', name: 'Flute of God Killing', damage: 1000 },
 ];
 assert.deepEqual(
-    Array.from({ length: 9 }, (_, turn) => chooseQuickmatchTurn('Uchiha Razq', razqNamed, ['h'], turn).skill.skillId),
-    ['skill345', 'skill633', 'skill629', 'skill632', 'skill3110', 'skill151', 'skill854', 'skill345', 'skill633']
+    Array.from({ length: 11 }, (_, turn) => chooseQuickmatchTurn('Uchiha Razq', razqNamed, ['h'], turn).skill.skillId),
+    ['skill633', 'skill629', 'skill632', 'skill803', 'skill3110', 'skill345', 'skill596', 'skill854', 'skill151', 'skill633', 'skill629']
 );
 assert.equal(chooseQuickmatchTurn('Uchiha Razq', razqNamed, ['h'], 4).skill.action, 'senjutsu');
 assert.deepEqual(
-    Array.from({ length: 10 }, (_, turn) => chooseCerberusTurn(razqNamed, ['h'], turn, 'Uchiha Razq').skill.skillId),
-    ['skill39', 'skill345', 'skill633', 'skill629', 'skill632', 'skill854', 'skill3110', 'skill151', 'skill39', 'skill345']
+    Array.from({ length: 11 }, (_, turn) => chooseCerberusTurn(razqNamed, ['h'], turn, 'Uchiha Razq').skill.skillId),
+    ['skill633', 'skill629', 'skill632', 'skill803', 'skill3110', 'skill345', 'skill596', 'skill854', 'skill151', 'skill633', 'skill629']
 );
-assert.equal(chooseCerberusTurn(razqNamed, ['h'], 6, 'Uchiha Razq').skill.action, 'senjutsu');
+assert.equal(chooseCerberusTurn(razqNamed, ['h'], 4, 'Uchiha Razq').skill.action, 'senjutsu');
 assert.equal(chooseQuickmatchTurn('Other', [{ id: '652', skillId: 'skill652', damage: 999 }, { id: '22', skillId: 'skill22', damage: 10 }], ['h'], 0).skill.skillId, 'skill22');
 const sent = [];
 const fakeSock = {
@@ -244,7 +250,7 @@ assert.ok(waPayload.summary.includes('gold46000'));
     const superPick = pickSuperChargesSkill(razqNamed, [{ id: '3500', skillId: 'skill3500', action: 'senjutsu', name: 'Senjutsu: Super Charges' }]);
     assert.equal(superPick && superPick.skillId, 'skill3500');
     const qm0 = chooseQuickmatchTurn('Uchiha Razq', razqWithSuper, ['5331'], 0, { boss: 'cerberus' });
-    assert.equal(qm0.skill.skillId, 'skill345');
+    assert.equal(qm0.skill.skillId, 'skill633');
     assert.ok(!qm0.override);
     const rfBattle = new PveBattle({ charId: '00084542', strategy: 'B', skills: razqWithSuper });
     rfBattle.nextStep({ event: 'info', state: 'join', ta: ['00084542', '00075128', '00072043'], tb: ['ene_533'] });
@@ -270,7 +276,7 @@ assert.ok(waPayload.summary.includes('gold46000'));
     assert.equal(qmSuper.skill.action, 'senjutsu');
     assert.equal(qmSuper.override, true);
     rfActive.reactiveForcePending = false;
-    assert.equal(chooseQuickmatchTurn('Uchiha Razq', razqWithSuper, ['5331'], 1, { boss: 'cerberus', reactiveForcePending: false }).skill.skillId, 'skill633');
+    assert.equal(chooseQuickmatchTurn('Uchiha Razq', razqWithSuper, ['5331'], 1, { boss: 'cerberus', reactiveForcePending: false }).skill.skillId, 'skill629');
     // Fallback HP drain on skill345 without explicit feedback object
     const rfActiveDrain = { battle: rfBattle, reactiveForcePending: false, lastSelfSkillId: '345' };
     const msgRfDrain = {
@@ -298,7 +304,7 @@ assert.ok(waPayload.summary.includes('gold46000'));
     assert.equal(hostSuper.skill.skillId, 'skill3500');
     assert.equal(hostSuper.skill.action, 'senjutsu');
     assert.equal(hostSuper.override, true);
-    assert.equal(chooseQuickmatchTurn('Uchiha Razq', razqWithSuper, ['5011'], 1, { boss: 'minotaur', reactiveForcePending: true }).skill.skillId, 'skill633');
+    assert.equal(chooseQuickmatchTurn('Uchiha Razq', razqWithSuper, ['5011'], 1, { boss: 'minotaur', reactiveForcePending: true }).skill.skillId, 'skill629');
     // First kick blocks same room for the rest of this runner session.
     const kicksMap = new Map();
     assert.deepEqual(recordRoomKick(kicksMap, '5770', '11111', 1000), { count: 1, blocked: true });
@@ -388,9 +394,80 @@ assert.ok(waPayload.summary.includes('gold46000'));
         boss: 'cerberus',
         battleState: { cp: 400, sp: 800, cooldowns: smartActive.skillCooldowns, livingTargetId: 5330 },
     });
-    assert.equal(lowCpPick.skill && lowCpPick.skill.skillId, 'skill3110');
+    assert.equal(lowCpPick.skill && lowCpPick.skill.skillId, 'skill803');
     assert.equal(lowCpPick.targetId, 5330);
-    const cdAlmostAll = new Map([['345', 10], ['633', 10], ['629', 10], ['632', 10], ['3110', 10], ['151', 10], ['854', 10], ['728', 10], ['39', 10]]);
+    const cdWith803 = new Map(smartActive.skillCooldowns);
+    cdWith803.set('803', 3);
+    const lowCpSenjutsuPick = chooseQuickmatchTurn('Uchiha Razq', fullRazqDeck, [5331, 5330, 5332], 0, {
+        boss: 'cerberus',
+        battleState: { cp: 400, sp: 800, cooldowns: cdWith803, livingTargetId: 5330 },
+    });
+    assert.equal(lowCpSenjutsuPick.skill && lowCpSenjutsuPick.skill.skillId, 'skill3110');
+    // Mana habis total (cp=0) langsung redirect ke taijutsu (803), senjutsu (3110), dan backup taijutsu (596)
+    const zeroCpTaijutsu = chooseQuickmatchTurn('Uchiha Razq', fullRazqDeck, [5331, 5330], 0, {
+        boss: 'cerberus',
+        battleState: { cp: 0, sp: 800, cooldowns: new Map(), livingTargetId: 5330 },
+    });
+    assert.equal(zeroCpTaijutsu.skill && zeroCpTaijutsu.skill.skillId, 'skill803');
+    const zeroCpSenjutsu = chooseQuickmatchTurn('Uchiha Razq', fullRazqDeck, [5331, 5330], 2, {
+        boss: 'cerberus',
+        battleState: { cp: 0, sp: 800, cooldowns: new Map([['803', 3]]), livingTargetId: 5330 },
+    });
+    assert.equal(zeroCpSenjutsu.skill && zeroCpSenjutsu.skill.skillId, 'skill3110');
+    const zeroCpBackupTaijutsu = chooseQuickmatchTurn('Uchiha Razq', fullRazqDeck, [5331, 5330], 2, {
+        boss: 'cerberus',
+        battleState: { cp: 0, sp: 800, cooldowns: new Map([['803', 3], ['3110', 10]]), livingTargetId: 5330 },
+    });
+    assert.equal(zeroCpBackupTaijutsu.skill && zeroCpBackupTaijutsu.skill.skillId, 'skill596');
+    // Restrict di #1/#2/#3 (633, 629, 632) langsung loncat ke #4 (803 Extreme Rabbit Boxing)
+    assert.equal(isNinjutsuSkill('633'), true);
+    assert.equal(isNinjutsuSkill('803'), false);
+    assert.equal(isNinjutsuSkill('345'), false);
+    assert.equal(isNinjutsuSkill('3110'), false);
+    assert.equal(isNinjutsuSkill('596'), false);
+    for (const t of [0, 1, 2]) {
+        const rPick = chooseQuickmatchTurn('Uchiha Razq', fullRazqDeck, [5331, 5330], t, {
+            boss: 'cerberus',
+            battleState: { cp: 4000, sp: 800, cooldowns: new Map(), livingTargetId: 5330, restricted: true },
+        });
+        assert.equal(rPick.skill && rPick.skill.skillId, 'skill803');
+    }
+    const restrictGunPick = chooseQuickmatchTurn('Uchiha Razq', fullRazqDeck, [5331, 5330], 2, {
+        boss: 'cerberus',
+        battleState: {
+            cp: 4000,
+            sp: 800,
+            cooldowns: new Map([['803', 5], ['3110', 10], ['345', 10]]),
+            livingTargetId: 5330,
+            restricted: true,
+        },
+    });
+    assert.equal(restrictGunPick.skill && restrictGunPick.skill.skillId, 'skill596');
+    const restrictBackupDeck = chooseCerberusTurn(fullRazqDeck, [5331, 5330], 2, 'Uchiha Razq', {
+        boss: 'cerberus',
+        battleState: {
+            cp: 4000,
+            sp: 800,
+            cooldowns: new Map([['803', 5], ['3110', 10], ['345', 10], ['596', 5], ['854', 10]]),
+            livingTargetId: 5330,
+            restricted: true,
+        },
+    });
+    assert.equal(restrictBackupDeck.skill && restrictBackupDeck.skill.skillId, 'skill3500');
+    assert.equal(restrictBackupDeck.override, true);
+    // Restrict detection from syncData, battle_action feedback, and SERVER PASS on ninjutsu
+    const restrictState = { lastSelfSkillId: '633', skillCooldowns: new Map(), restrictedTurns: 0 };
+    trackSelfActionOutcome(restrictState, { state: 'battle_action', charId: '84542', battleAction: { action: 'pass' } }, '00084542');
+    assert.ok(restrictState.restrictedTurns >= 2);
+    trackSelfActionOutcome(restrictState, { state: 'battle_action', charId: '84542', battleAction: { action: 'skill', skillId: 'skill633' } }, '00084542');
+    assert.equal(restrictState.restrictedTurns, 0);
+    assert.equal(trackRestrictStatus(restrictState, {
+        state: 'battle_action',
+        charId: '5330',
+        battleAction: { action: 'skill', targetId: '84542', feedback: [{ type: 'restrict', turn: 3 }] },
+    }, '00084542'), true);
+    assert.equal(restrictState.restrictedTurns, 3);
+    const cdAlmostAll = new Map([['345', 10], ['803', 10], ['633', 10], ['629', 10], ['632', 10], ['3110', 10], ['151', 10], ['854', 10], ['596', 10], ['728', 10], ['39', 10]]);
     const superForCp = chooseQuickmatchTurn('Uchiha Razq', fullRazqDeck, [5331, 5330], 0, {
         boss: 'cerberus',
         battleState: { cp: 5, sp: 700, cooldowns: cdAlmostAll, livingTargetId: 5330 },

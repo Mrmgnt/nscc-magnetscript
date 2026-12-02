@@ -365,7 +365,9 @@ async function api(req, res, url) {
     }
     clearRateLimit(bucket);
     const gateToken = signToken({ gate: true, exp: Date.now() + COOKIE_TTL_SEC * 1000 });
-    return reply(req, res, 200, { unlocked: true }, [buildCookieHeader('nscc_gate', gateToken, req)]);
+    const cookies = [buildCookieHeader('nscc_gate', gateToken, req)];
+    getOrCreateSession(req, cookies);
+    return reply(req, res, 200, { unlocked: true }, cookies);
   }
 
   // Everything below requires valid App Code Gate cookie
@@ -474,7 +476,12 @@ async function api(req, res, url) {
   }
 
   if (req.method === 'POST' && url.pathname === '/api/run') {
-    if (sess.job) return reply(req, res, 409, { error: 'Masih ada runner aktif di sesi Anda.' }, cookieQueue);
+    if (sess.job) {
+      return reply(req, res, 409, {
+        error: `Masih ada runner aktif di sesi Anda (${sess.job.label}).`,
+        job: { id: sess.job.id, label: sess.job.label, startedAt: sess.job.startedAt }
+      }, cookieQueue);
+    }
     if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
     const action = byId.get(data.actionId);
     if (!action) return reply(req, res, 400, { error: 'Aksi tidak dikenal.' }, cookieQueue);

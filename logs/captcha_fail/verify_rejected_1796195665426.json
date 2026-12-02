@@ -1,0 +1,90 @@
+{
+  "type": "slider",
+  "start_x": 0,
+  "max_x": 330,
+  "track_w": 380,
+  "dom": {},
+  "details": {
+    "target": {
+      "x": 121,
+      "y": 0,
+      "score": 124.73151515151514,
+      "borderMismatch": 85.93,
+      "histScore": 0.517,
+      "candidates": [
+        {
+          "x": 121,
+          "score": 124.73151515151514,
+          "borderMismatch": 85.93,
+          "histScore": 0.517,
+          "boundary": 38046,
+          "pattern": 9.1092,
+          "checker": 0.1456
+        },
+        {
+          "x": 206,
+          "score": 133.88469696969696,
+          "borderMismatch": 85.69,
+          "histScore": 0.643,
+          "boundary": 38035,
+          "pattern": 8.0316,
+          "checker": 0.1352
+        },
+        {
+          "x": 256,
+          "score": 168.16257575757572,
+          "borderMismatch": 94.77,
+          "histScore": 0.979,
+          "boundary": 16214,
+          "pattern": 85.8056,
+          "checker": 0.4324
+        },
+        {
+          "x": 317,
+          "score": 169.86454545454546,
+          "borderMismatch": 108.37,
+          "histScore": 0.82,
+          "boundary": 28072,
+          "pattern": 0,
+          "checker": 0
+        }
+      ]
+    },
+    "images": {
+      "scaleX": 0.6926316110711349,
+      "scaleY": 0.6926042829241071,
+      "initialX": 0,
+      "initialY": 0,
+      "trackWidth": 266,
+      "background": {
+        "width": 380,
+        "height": 140
+      },
+      "piece": {
+        "width": 50,
+        "height": 140
+      }
+    },
+    "deltaX": 83.80842493960732,
+    "deltaY": 0,
+    "position": {
+      "x": 83.30001831054688,
+      "y": 0
+    }
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1796195665426",
+    "artifactPrefix": "verify_rejected_1796195665426",
+    "artifacts": [
+      "verify_rejected_1796195665426.json",
+      "verify_rejected_1796195665426_background.png",
+      "verify_rejected_1796195665426_piece.png",
+      "verify_rejected_1796195665426_prompt.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
+  }
+}

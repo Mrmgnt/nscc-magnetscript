@@ -784,8 +784,8 @@ $('appCodeForm').onsubmit = async e => {
       state.gateUnlocked = true;
       $('appCodeInput').value = '';
       toast('App Code terverifikasi.', 'success');
-      if (!state.isVercel) connectSSE();
       await init();
+      if (!state.isVercel) connectSSE();
     }
   } catch (err) {
     toast(err.message, 'error');
@@ -844,9 +844,23 @@ $('run').onclick = async () => {
         configs: getAllSerializedConfigs()
       })
     });
+    const cur = await call('/api/run/current').catch(() => null);
+    if (cur) {
+      state.job = cur;
+      state.lastJobLabel = cur.label;
+      state.lastJobEnded = false;
+      renderStatus();
+      renderWorkspace();
+    }
   } catch (err) {
     toast(err.message, 'error');
     pushLogChunk({ stream: 'stderr', text: err.message, at: new Date().toISOString() });
+    const cur = await call('/api/run/current').catch(() => null);
+    if (cur) {
+      state.job = cur;
+      renderStatus();
+      renderWorkspace();
+    }
   }
 };
 
@@ -1001,8 +1015,8 @@ async function bootstrap() {
     state.isVercel = Boolean(status.vercel);
     renderAuthOrApp();
     if (state.gateUnlocked) {
-      if (!state.isVercel) connectSSE();
       await init();
+      if (!state.isVercel) connectSSE();
     }
   } catch (err) {
     toast(err.message, 'error');

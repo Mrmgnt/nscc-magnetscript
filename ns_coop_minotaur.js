@@ -48,7 +48,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Live room list maps public Co-op bosses to their enemy IDs.
 const BOSS_ENEMY_ID = { minotaur: 'enemy501', cerberus: 'enemy533', griffin: 'enemy546', wanyudo: 'enemy561', gashadokuro: 'enemy570' };
 const LEVEL_INDEX = { normal: 1, hard: 2, extreme: 3, extream: 3 };
-const AUTO_SKILL_PRIORITY = ['633', '632', '638', '623', '728', '345', '629', '854', '151', '39'];
+const AUTO_SKILL_PRIORITY = ['345', '803', '633', '629', '632', '638', '623', '728', '854', '151', '596', '39'];
 const AOE_SKILL_IDS = String((process.env && process.env.NS_COOP_AOE_SKILL_IDS) || '632,638,623,728').split(',').map(id => id.trim()).filter(Boolean);
 const STUN_SKILL_ID = String((process.env && process.env.NS_COOP_STUN_SKILL_ID) || '345').trim();
 const DEFAULT_BATTLE_TIMEOUT_MS = 3600000;
@@ -60,18 +60,20 @@ const MAX_KICKS_PER_ROOM = 1;
 const MAX_LOW_LEVEL_RM_SEEN = 2;
 const KICK_SKIP_MS = 600000;
 const SKILL_META = {
-    '345': { cp: 1200, cooldown: 25 },
-    '633': { cp: 512, cooldown: 14 },
-    '629': { cp: 465, cooldown: 14 },
-    '632': { cp: 1002, cooldown: 11 },
-    '623': { cp: 806, cooldown: 10 },
-    '728': { cp: 10, cooldown: 15 },
-    '151': { cp: 200, cooldown: 14 },
-    '854': { cp: 500, cooldown: 25 },
-    '39': { cp: 50, cooldown: 10 },
-    '3110': { cp: 0, sp: 650, cooldown: 20 },
-    '3500': { cp: 0, sp: 600, cooldown: 10 },
-    '3000': { cp: 0, sp: 1000, cooldown: 0 },
+    '345': { cp: 1200, cooldown: 25, category: 'genjutsu' },
+    '803': { category: 'taijutsu' },
+    '633': { cp: 512, cooldown: 14, category: 'ninjutsu' },
+    '629': { cp: 465, cooldown: 14, category: 'ninjutsu' },
+    '632': { cp: 1002, cooldown: 11, category: 'ninjutsu' },
+    '623': { cp: 806, cooldown: 10, category: 'ninjutsu' },
+    '728': { cp: 10, cooldown: 15, category: 'taijutsu' },
+    '151': { cp: 200, cooldown: 14, category: 'ninjutsu' },
+    '854': { cp: 500, cooldown: 25, category: 'genjutsu' },
+    '39': { cp: 50, cooldown: 10, category: 'ninjutsu' },
+    '596': { category: 'taijutsu' },
+    '3110': { cp: 0, sp: 650, cooldown: 20, category: 'senjutsu' },
+    '3500': { cp: 0, sp: 600, cooldown: 10, category: 'senjutsu' },
+    '3000': { cp: 0, sp: 1000, cooldown: 0, category: 'senjutsu' },
 };
 
 function incrementBoundedCounter(counterMap, key, now = Date.now(), ttlMs = KICK_SKIP_MS, metaMatch = null) {
@@ -765,6 +767,80 @@ function tickSelfSkillCooldowns(cooldowns) {
         else cooldowns.delete(k);
     }
 }
+function getSkillCategory(skill) {
+    if (!skill) return '';
+    const id = String(typeof skill === 'object' ? (skill.id || skill.skillId || '') : skill).replace(/^skill/i, '').trim();
+    if (typeof skill === 'object' && (skill.action === 'senjutsu' || Number(id) >= 3000)) return 'senjutsu';
+    const meta = SKILL_META[id];
+    if (meta && meta.category) return meta.category;
+    const rawType = String(typeof skill === 'object' ? (skill.type || '') : '').toLowerCase().trim();
+    if (rawType === 'taijutsu' || rawType === 'genjutsu' || rawType === 'senjutsu') return rawType;
+    if (['fire', 'water', 'wind', 'lightning', 'earth', 'ninjutsu'].includes(rawType)) return 'ninjutsu';
+    return '';
+}
+function isNinjutsuSkill(skill) {
+    return getSkillCategory(skill) === 'ninjutsu';
+}
+function hasRestrictTag(entry) {
+    if (!entry) return false;
+    if (typeof entry === 'string') return /restrict/i.test(entry);
+    if (typeof entry !== 'object') return false;
+    const text = [entry.type, entry.effect, entry.name, entry.buff, entry.debuff, entry.status].filter(Boolean).join(' ');
+    return /restrict/i.test(text);
+}
+function extractRestrictDuration(entry, fallback = 2) {
+    if (!entry || typeof entry !== 'object') return fallback;
+    const raw = Number(entry.turn ?? entry.turns ?? entry.duration ?? entry.remain ?? entry.remainTurn);
+    return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+}
+function trackRestrictStatus(active, message, selfId, logFn) {
+    if (!active || !message || typeof message !== 'object') return false;
+    const selfNorm = normCharId(selfId);
+    let detectedTurns = 0;
+    if (Array.isArray(message.syncData)) {
+        for (const item of message.syncData) {
+            if (!item || typeof item !== 'object') continue;
+            const itemId = normCharId(item.ID ?? item.id ?? item.charId);
+            if (!itemId || itemId !== selfNorm) continue;
+            if (item.restrict || item.restricted) {
+                detectedTurns = Math.max(detectedTurns, Number(item.restrict || item.restricted) > 1 ? Number(item.restrict || item.restricted) : 2);
+            }
+            for (const list of [item.debuff, item.buff, item.status, item.effects]) {
+                const entries = Array.isArray(list) ? list : (list ? [list] : []);
+                for (const entry of entries) {
+                    if (hasRestrictTag(entry) && !(entry && typeof entry === 'object' && entry.resisted)) {
+                        detectedTurns = Math.max(detectedTurns, extractRestrictDuration(entry, 2));
+                    }
+                }
+            }
+        }
+    }
+    if (message.state === 'battle_action') {
+        const ba = message.battleAction || {};
+        const actorNorm = normCharId(message.charId);
+        const targetNorm = normCharId(ba.targetId ?? ba.target ?? message.targetId);
+        const targetsSelf = targetNorm === selfNorm || (actorNorm !== selfNorm && Array.isArray(message.syncData) && message.syncData.some(item => item && normCharId(item.ID ?? item.id ?? item.charId) === selfNorm));
+        if (targetsSelf) {
+            for (const rawList of [ba.feedback, ba.feedback_skipcheck, ba.debuff, ba.buff, ba.effect]) {
+                const items = Array.isArray(rawList) ? rawList : (rawList && typeof rawList === 'object' ? [rawList] : []);
+                for (const item of items) {
+                    if (hasRestrictTag(item) && !(item && typeof item === 'object' && item.resisted)) {
+                        const itemTarget = normCharId(item && (item.targetId ?? item.target ?? item.charId));
+                        if (!itemTarget || itemTarget === selfNorm) {
+                            detectedTurns = Math.max(detectedTurns, extractRestrictDuration(item, 3));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (detectedTurns > 0) {
+        active.restrictedTurns = Math.max(Number(active.restrictedTurns) || 0, detectedTurns);
+        if (logFn) logFn('RESTRICT terdeteksi (' + active.restrictedTurns + ' turn); skip ninjutsu -> lanjut senjutsu/taijutsu/genjutsu');
+        return true;
+    }
+    return false;
+}
 function trackSelfActionOutcome(active, message, selfId, logFn) {
     if (!active || !message || message.state !== 'battle_action') return;
     if (normCharId(message.charId) !== normCharId(selfId)) return;
@@ -778,10 +854,18 @@ function trackSelfActionOutcome(active, message, selfId, logFn) {
         const blockedId = String(active.lastSelfSkillId);
         const cur = Number(active.skillCooldowns.get(blockedId)) || 0;
         active.skillCooldowns.set(blockedId, Math.max(cur, 3));
-        if (logFn) logFn('SERVER PASS untuk skill' + blockedId + '; skip sementara (CP/CD)');
+        if (isNinjutsuSkill(blockedId)) {
+            active.restrictedTurns = Math.max(Number(active.restrictedTurns) || 0, 2);
+            if (logFn) logFn('RESTRICT/PASS untuk skill' + blockedId + '; skip ninjutsu -> lanjut senjutsu/taijutsu/genjutsu');
+        } else if (logFn) {
+            logFn('SERVER PASS untuk skill' + blockedId + '; skip sementara (CP/CD)');
+        }
         return;
     }
     if ((act === 'skill' || act === 'senjutsu') && usedId) {
+        if (act === 'skill' && isNinjutsuSkill(usedId)) {
+            active.restrictedTurns = 0;
+        }
         const meta = SKILL_META[usedId];
         if (meta && meta.cooldown > 0) {
             active.skillCooldowns.set(usedId, meta.cooldown);
@@ -851,6 +935,7 @@ function cycleSequenceTurn(sequence, skills, head, turn, priorityLabel, fallback
 function isSkillReadyForState(skill, battleState) {
     if (!skill) return { ready: false, reason: 'missing' };
     if (!battleState) return { ready: true };
+    if (battleState.restricted && isNinjutsuSkill(skill)) return { ready: false, reason: 'restrict' };
     const id = String(skill.id || skill.skillId || '').replace(/^skill/i, '').trim();
     const cd = battleState.cooldowns && typeof battleState.cooldowns.get === 'function' ? (Number(battleState.cooldowns.get(id)) || 0) : 0;
     if (cd > 0) return { ready: false, reason: 'cooldown', cd };
@@ -863,7 +948,7 @@ function isSkillReadyForState(skill, battleState) {
     }
     return { ready: true };
 }
-function chooseSmartSequenceTurn(sequence, skills, targetId, turn, priorityLabel, fallbackLabel, battleState, superChargesSkill = null) {
+function chooseSmartSequenceTurn(sequence, skills, targetId, turn, priorityLabel, fallbackLabel, battleState, superChargesSkill = null, backupSkills = []) {
     if (!battleState) return cycleSequenceTurn(sequence, skills, targetId, turn, priorityLabel, fallbackLabel);
     if (sequence.length) {
         let blockedByCp = false;
@@ -877,6 +962,13 @@ function chooseSmartSequenceTurn(sequence, skills, targetId, turn, priorityLabel
             }
             if (check.reason === 'cp') blockedByCp = true;
         }
+        for (const backup of (backupSkills || [])) {
+            const check = isSkillReadyForState(backup, battleState);
+            if (check.ready) {
+                return { skill: backup, targetId, label: priorityLabel + '_backup', override: true };
+            }
+            if (check.reason === 'cp') blockedByCp = true;
+        }
         if (blockedByCp) {
             if (superChargesSkill && isSkillReadyForState(superChargesSkill, battleState).ready) {
                 return { skill: superChargesSkill, action: 'senjutsu', targetId, label: priorityLabel + '_cp_super_charges', override: true };
@@ -886,6 +978,33 @@ function chooseSmartSequenceTurn(sequence, skills, targetId, turn, priorityLabel
         return { skill: null, action: 'weapon_attack', targetId, label: priorityLabel + '_weapon_cd', override: true };
     }
     return cycleSequenceTurn(sequence, skills, targetId, turn, priorityLabel, fallbackLabel);
+}
+function buildUchihaRazqSequence(pool) {
+    const primary = [
+        pickNamedSkill(pool, ['thunder explosion'], '633'),
+        pickNamedSkill(pool, ['flame armor'], '629'),
+        pickNamedSkill(pool, ['electric smash'], '632'),
+        pickNamedSkill(pool, ['extreme rabbit boxing'], '803'),
+        pickNamedSkill(pool, ['dragon sublimation'], '3110'),
+        pickNamedSkill(pool, ['five element consuming seal', 'five elements seal'], '345'),
+        pickNamedSkill(pool, ['gun blasting'], '596'),
+        pickNamedSkill(pool, ['advanced aphrodite s blessing', 'aphrodite s blessing'], '854'),
+        pickNamedSkill(pool, ['dance of fujin'], '151'),
+    ].filter(Boolean);
+    const primaryIds = new Set(primary.map(s => String(s.id)));
+    const deckTaiSen = (pool || []).filter(s => {
+        const id = String(s && s.id || '');
+        if (!id || primaryIds.has(id) || AVOID_SKILLS.has(id)) return false;
+        const cat = getSkillCategory(s);
+        return cat === 'taijutsu' || cat === 'senjutsu';
+    });
+    const backup = [
+        ...deckTaiSen,
+        pickNamedSkill(pool, ['vacuum bomb'], '623'),
+        pickNamedSkill(pool, ['minotaur s sweep', 'minotaur sweep'], '728'),
+        pickNamedSkill(pool, ['kinjutsu evasion', 'evasion'], '39'),
+    ].filter(Boolean).filter((s, idx, arr) => !primaryIds.has(String(s.id)) && arr.findIndex(x => String(x.id) === String(s.id)) === idx);
+    return { primary, backup };
 }
 function chooseQuickmatchTurn(charName, skills, enemyIds, turn, opts = {}) {
     const head = (opts && opts.battleState && opts.battleState.livingTargetId != null)
@@ -898,23 +1017,9 @@ function chooseQuickmatchTurn(charName, skills, enemyIds, turn, opts = {}) {
         if (isCerberus && opts && opts.reactiveForcePending && superCharges && isSkillReadyForState(superCharges, battleState).ready) {
             return { skill: superCharges, action: 'senjutsu', targetId: head, label: 'razq_reactive_super_charges', override: true, consumedReactiveForce: true };
         }
-        const primary = [
-            pickNamedSkill(skills, ['five element consuming seal', 'five elements seal'], '345'),
-            pickNamedSkill(skills, ['thunder explosion'], '633'),
-            pickNamedSkill(skills, ['flame armor'], '629'),
-            pickNamedSkill(skills, ['electric smash'], '632'),
-            pickNamedSkill(skills, ['dragon sublimation'], '3110'),
-            pickNamedSkill(skills, ['dance of fujin'], '151'),
-            pickNamedSkill(skills, ['advanced aphrodite s blessing', 'aphrodite s blessing'], '854'),
-        ];
-        const extended = battleState ? [
-            ...primary,
-            pickNamedSkill(skills, ['vacuum bomb'], '623'),
-            pickNamedSkill(skills, ['minotaur s sweep', 'minotaur sweep'], '728'),
-            pickNamedSkill(skills, ['kinjutsu evasion', 'evasion'], '39'),
-        ] : primary;
-        const sequence = extended.filter(Boolean);
-        return chooseSmartSequenceTurn(sequence, skills, head, turn, 'razq_priority', 'razq_fallback', battleState, superCharges);
+        const pool = opts && opts.extraSkills ? [...(skills || []), ...opts.extraSkills] : skills;
+        const { primary, backup } = buildUchihaRazqSequence(pool);
+        return chooseSmartSequenceTurn(primary, pool, head, turn, 'razq_priority', 'razq_fallback', battleState, superCharges, backup);
     }
     const fallback = rankedSkills(skills, ['2004']);
     if (battleState && fallback.length) {
@@ -925,10 +1030,12 @@ function chooseQuickmatchTurn(charName, skills, enemyIds, turn, opts = {}) {
 }
 function captchaRetryDecision(outcome) {
     if (outcome && outcome.ok) return { action: 'verified' };
-    const failsLeft = Number(outcome && outcome.failsLeft);
+    const rawFailsLeft = outcome && outcome.failsLeft;
+    const failsLeft = rawFailsLeft != null && rawFailsLeft !== '' ? Number(rawFailsLeft) : NaN;
     if (Number.isFinite(failsLeft) && failsLeft <= 0) return { action: 'stop', failsLeft };
     const reason = String(outcome && outcome.reason || 'captcha_failed');
-    if (reason === 'challenge_unknown' || reason.startsWith('grid_')) {
+    const unknownFailsLeft = !Number.isFinite(failsLeft);
+    if (reason === 'challenge_unknown' || reason === 'verify_lost' || reason === 'solver_failed' || reason.startsWith('grid_') || (reason === 'verification_rejected' && unknownFailsLeft)) {
         return { action: 'reload_captcha', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null, reason };
     }
     return { action: 'retry_room', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null, reason };
@@ -1339,6 +1446,7 @@ async function runLive(args, account) {
                 const hpAfter = selfRes.hp;
                 const logBattle = msg => line('  #' + active.match + ' ' + msg);
                 trackSelfActionOutcome(active, message, botId, logBattle);
+                trackRestrictStatus(active, message, botId, logBattle);
                 if (isUchihaRazq(result.charName) && String(args.boss || '').toLowerCase() === 'cerberus') {
                     trackReactiveForce(active, message, botId, hpBefore, hpAfter, logBattle);
                 }
@@ -1348,6 +1456,7 @@ async function runLive(args, account) {
                     active.commandReceivedNs = nowNs();
                     if (!active.skillCooldowns) active.skillCooldowns = new Map();
                     tickSelfSkillCooldowns(active.skillCooldowns);
+                    const restricted = Number(active.restrictedTurns) > 0;
                     const turn = chooseQuickmatchTurn(result.charName, result.skills, active.battle.enemyIds, active.turn, {
                         boss: args.boss,
                         reactiveForcePending: Boolean(active.reactiveForcePending),
@@ -1357,8 +1466,10 @@ async function runLive(args, account) {
                             sp: selfRes.sp,
                             cooldowns: active.skillCooldowns,
                             livingTargetId: step.targetId,
+                            restricted,
                         },
                     });
+                    if (restricted) active.restrictedTurns = Math.max(0, Number(active.restrictedTurns) - 1);
                     if (turn.consumedReactiveForce) active.reactiveForcePending = false;
                     if (!turn.override) active.turn = turn.nextTurn != null ? turn.nextTurn : (active.turn + 1);
                     const action = turn.action || (turn.skill ? (turn.skill.action || (Number(turn.skill.id) >= 3000 ? 'senjutsu' : 'skill')) : 'weapon_attack');
@@ -1597,23 +1708,8 @@ function chooseCerberusTurn(skills, enemyIds, turn, charName = '', opts = {}) {
             return { skill: superCharges, action: 'senjutsu', targetId: head, label: 'razq_host_reactive_super_charges', override: true, consumedReactiveForce: true };
         }
         const pool = opts && opts.extraSkills ? [...(skills || []), ...opts.extraSkills] : skills;
-        const primary = [
-            pickNamedSkill(pool, ['kinjutsu evasion', 'evasion'], '39'),
-            pickNamedSkill(pool, ['five element consuming seal', 'five elements seal'], '345'),
-            pickNamedSkill(pool, ['thunder explosion'], '633'),
-            pickNamedSkill(pool, ['flame armor'], '629'),
-            pickNamedSkill(pool, ['electric smash'], '632'),
-            pickNamedSkill(pool, ['advanced aphrodite s blessing', 'aphrodite s blessing'], '854'),
-            pickNamedSkill(pool, ['dragon sublimation'], '3110'),
-            pickNamedSkill(pool, ['dance of fujin'], '151'),
-        ];
-        const extended = battleState ? [
-            ...primary,
-            pickNamedSkill(pool, ['vacuum bomb'], '623'),
-            pickNamedSkill(pool, ['minotaur s sweep', 'minotaur sweep'], '728'),
-        ] : primary;
-        const sequence = extended.filter(Boolean);
-        return chooseSmartSequenceTurn(sequence, pool, head, turn, 'razq_host_priority', 'razq_host_fallback', battleState, superCharges);
+        const { primary, backup } = buildUchihaRazqSequence(pool);
+        return chooseSmartSequenceTurn(primary, pool, head, turn, 'razq_host_priority', 'razq_host_fallback', battleState, superCharges, backup);
     }
     const deck = buildSkillDeck(skills);
     const sequence = [];
@@ -1771,7 +1867,7 @@ async function runHostRoom(args, account) {
             sock.on('captcha_required', () => {
                 if (!active || solvingCaptcha || active.done) return;
                 clearCreateTimer();
-                if (++captchaAttempts > 2) { fatal = new Error('CAPTCHA berulang; berhenti agar akun tidak terkunci.'); return; }
+                if (++captchaAttempts > 2) { finish('captcha_repeated'); return; }
                 solvingCaptcha = true;
                 say('  CAPTCHA verifikasi create room...');
                 solverSession.ensure().then(() => solver.solve('pve')).then(async outcome => {
@@ -1780,8 +1876,22 @@ async function runHostRoom(args, account) {
                         fatal = new Error('CAPTCHA ditolak server. fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Selesaikan manual sebelum lanjut.');
                         return;
                     }
-                    if (decision.action === 'retry') {
-                        say('  CAPTCHA ditolak; fails_left=' + decision.failsLeft + '. Ulang create room.');
+                    if (decision.action === 'reload_captcha') {
+                        const reloads = (active.unknownCaptchaReloads || 0) + 1;
+                        active.unknownCaptchaReloads = reloads;
+                        if (reloads > 3) {
+                            finish('captcha_unknown_repeated');
+                            return;
+                        }
+                        say('  CAPTCHA ' + decision.reason + '; reload captcha (' + reloads + '/3) & ulang create room.');
+                        await solver.reload();
+                        captchaAttempts = 0;
+                        await sleep(400);
+                        if (active && !active.done && !active.roomId) sendCreate();
+                        return;
+                    }
+                    if (decision.action === 'retry_room') {
+                        say('  CAPTCHA ' + decision.reason + '; fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Ulang create room.');
                         await sleep(1000);
                         if (active && !active.done && !active.roomId) sendCreate();
                         return;
@@ -1892,6 +2002,7 @@ async function runHostRoom(args, account) {
                 const hpAfter = selfRes.hp;
                 const logHostBattle = msg => say('  ' + msg);
                 trackSelfActionOutcome(active, message, hostId, logHostBattle);
+                trackRestrictStatus(active, message, hostId, logHostBattle);
                 if (isUchihaRazq(result.charName) && String(args.boss || '').toLowerCase() === 'cerberus') {
                     trackReactiveForce(active, message, hostId, hpBefore, hpAfter, logHostBattle);
                 }
@@ -1900,6 +2011,7 @@ async function runHostRoom(args, account) {
                 if (step.type === 'turn') {
                     if (!active.skillCooldowns) active.skillCooldowns = new Map();
                     tickSelfSkillCooldowns(active.skillCooldowns);
+                    const restricted = Number(active.restrictedTurns) > 0;
                     const turn = chooseCerberusTurn(result.equipped, active.battle.enemyIds, active.turn, result.charName, {
                         boss: args.boss,
                         reactiveForcePending: Boolean(active.reactiveForcePending),
@@ -1909,8 +2021,10 @@ async function runHostRoom(args, account) {
                             sp: selfRes.sp,
                             cooldowns: active.skillCooldowns,
                             livingTargetId: step.targetId,
+                            restricted,
                         },
                     });
+                    if (restricted) active.restrictedTurns = Math.max(0, Number(active.restrictedTurns) - 1);
                     if (turn.consumedReactiveForce) active.reactiveForcePending = false;
                     if (!turn.override) active.turn = turn.nextTurn != null ? turn.nextTurn : (active.turn + 1);
                     const action = turn.action || (turn.skill ? (turn.skill.action || (Number(turn.skill.id) >= 3000 ? 'senjutsu' : 'skill')) : 'weapon_attack');
@@ -2086,4 +2200,4 @@ async function runHostRoom(args, account) {
     }
 })().catch(error => { line('STOP: ' + error.message); process.exitCode = 1; });
 
-module.exports = { parseArgs, parseAccountsFile, resolveMinStartEnergy, resolveBattleTimeoutMs, acquireRunLock, isTransientSocketError, hasRequiredEnergy, waitForEnergyRefill, parsePveRankingResponse, extractScoreForChar, findQuestId, buildCharSummaryMap, normalizePlayer, normalizeRoom, pickRoom, scanSummary, countOtherEmblems, hasFullQuickmatchTeam, chooseMinotaurTurn, chooseQuickmatchTurn, chooseCerberusTurn, captchaRetryDecision, buildSkillDeck, describeDeck, normCharId, idList, evaluateLevel, traceBattleProgress, handleMidBattleLeave, readSelfResources, tickSelfSkillCooldowns, trackSelfActionOutcome, hasReactiveForcePacket, trackReactiveForce, pickSuperChargesSkill, recordRoomKick, recordLowLevelMaster, isPasswordRejection, runDryRun, runLive, runHostRoom };
+module.exports = { parseArgs, parseAccountsFile, resolveMinStartEnergy, resolveBattleTimeoutMs, acquireRunLock, isTransientSocketError, hasRequiredEnergy, waitForEnergyRefill, parsePveRankingResponse, extractScoreForChar, findQuestId, buildCharSummaryMap, normalizePlayer, normalizeRoom, pickRoom, scanSummary, countOtherEmblems, hasFullQuickmatchTeam, chooseMinotaurTurn, chooseQuickmatchTurn, chooseCerberusTurn, captchaRetryDecision, buildSkillDeck, describeDeck, normCharId, idList, evaluateLevel, traceBattleProgress, handleMidBattleLeave, readSelfResources, tickSelfSkillCooldowns, trackSelfActionOutcome, trackRestrictStatus, isNinjutsuSkill, hasReactiveForcePacket, trackReactiveForce, pickSuperChargesSkill, recordRoomKick, recordLowLevelMaster, isPasswordRejection, runDryRun, runLive, runHostRoom };
