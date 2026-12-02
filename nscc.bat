@@ -122,11 +122,12 @@ echo        16. Ganti Akun / Logout
 echo        17. Auto Live PvP Duel (pvpduel.txt)
 echo        18. Auto Co-op Cerberus Public Room (1 Akun)
 echo        19. Auto Learn Jutsu Elemen ^& Scheduler [Khusus Akun Non-Emblem]
+echo        21. Buka NSCC Web UI (browser lokal)
 echo.
 echo         0. Keluar
 echo ======================================================================
 set "PILIH="
-set /p "PILIH=Pilih menu [0-20]: "
+set /p "PILIH=Pilih menu [0-21]: "
 
 if "%PILIH%"=="1" goto DAILY
 if "%PILIH%"=="2" goto TRAIN
@@ -148,7 +149,26 @@ if "%PILIH%"=="17" goto PVPDUEL
 if "%PILIH%"=="18" goto COOPCERBERUS
 if "%PILIH%"=="19" goto ACADEMYJUTSU
 if "%PILIH%"=="20" goto CHRISTMAS
+if "%PILIH%"=="21" goto WEBUI
 if "%PILIH%"=="0" goto END
+goto MENU
+
+:WEBUI
+if not exist "ui\dist\index.html" (
+  echo.
+  echo   Web UI belum dibuild. Menjalankan build...
+  call npm run ui:build
+  if errorlevel 1 (
+    echo   Build gagal. Jalankan npm install lalu coba lagi.
+    pause
+    goto MENU
+  )
+)
+start "" /b node ui\server.js
+timeout /t 2 >nul
+start "" "http://127.0.0.1:37555"
+echo   NSCC Web UI dibuka di browser.
+timeout /t 2 >nul
 goto MENU
 
 :DAILY

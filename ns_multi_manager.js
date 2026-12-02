@@ -27,7 +27,7 @@ const { spawn } = require('child_process');
 const c = require('./nsclient.js');
 const { getLocalDateStr } = require('./lib/ns_mission_history.js');
 
-const ACCOUNTS_FILE = path.join(__dirname, 'accounts.txt');
+const ACCOUNTS_FILE = process.env.NS_ACCOUNTS_FILE || path.join(__dirname, 'accounts.txt');
 const REPORT_FILE = path.join(__dirname, 'multi_manager_report.json');
 const DEFAULT_CONCURRENCY = Number(process.env.NS_MULTI_CONCURRENCY || 3);
 const DEFAULT_DELAY_SEC = 1;

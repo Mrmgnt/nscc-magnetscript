@@ -1,0 +1,1012 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+
+const CONFIG_META = {
+  'accounts.txt': {
+    cookie: 'nscc_cfg_accounts',
+    label: 'Multi Account',
+    help: 'Disimpan aman di Cookie Browser Anda (tidak menyentuh file lokal server). Slot "all" otomatis mendeteksi semua karakter.'
+  },
+  'coop_accounts.txt': {
+    cookie: 'nscc_cfg_coop',
+    label: 'Co-op Cerberus',
+    help: 'Disimpan aman di Cookie Browser Anda untuk fitur Co-op Cerberus / Minotaur quickmatch dan host room.'
+  },
+  'pvpduel.txt': {
+    cookie: 'nscc_cfg_pvp',
+    label: 'PvP Duel',
+    help: 'Disimpan aman di Cookie Browser Anda untuk pasangan akun pemenang (winner) dan kalah (loser) PvP Duel.'
+  }
+};
+
+function setCookie(name, value) {
+  document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+}
+
+function getCookie(name) {
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) return decodeURIComponent(trimmed.slice(prefix.length));
+  }
+  return '';
+}
+
+function readCookieConfig(file) {
+  const meta = CONFIG_META[file];
+  if (!meta) return { rows: [], loserAction: 'pass' };
+  const raw = getCookie(meta.cookie);
+  if (!raw) return { rows: [], loserAction: 'pass' };
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      rows: Array.isArray(parsed.rows) ? parsed.rows : [],
+      loserAction: parsed.loserAction === 'dodge' ? 'dodge' : 'pass'
+    };
+  } catch (_) {
+    return { rows: [], loserAction: 'pass' };
+  }
+}
+
+function writeCookieConfig(file, payload) {
+  const meta = CONFIG_META[file];
+  if (!meta) return;
+  const cleanRows = (payload.rows || []).filter(r => String(r.username || '').trim() && String(r.password || '').trim());
+  setCookie(meta.cookie, JSON.stringify({
+    rows: cleanRows,
+    loserAction: payload.loserAction === 'dodge' ? 'dodge' : 'pass'
+  }));
+}
+
+function serializeConfigText(file) {
+  const data = readCookieConfig(file);
+  const lines = [];
+  if (file === 'pvpduel.txt' && data.rows.length) {
+    lines.push(`loserAction:${data.loserAction === 'dodge' ? 'dodge' : 'pass'}`);
+  }
+  for (const row of data.rows) {
+    const user = String(row.username || '').trim();
+    const pass = String(row.password || '').trim();
+    if (!user || !pass) continue;
+    if (file === 'accounts.txt') {
+      lines.push(`${user}:${pass}:${String(row.targetLevel || '80').trim() || '80'}:${String(row.slot || 'all').trim() || 'all'}`);
+    } else {
+      const defRole = file === 'coop_accounts.txt' ? 'main' : 'winner';
+      lines.push(`${String(row.role || defRole).trim() || defRole}:${user}:${pass}:${String(row.slot || '1').trim() || '1'}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function getAllSerializedConfigs() {
+  return {
+    'accounts.txt': serializeConfigText('accounts.txt'),
+    'coop_accounts.txt': serializeConfigText('coop_accounts.txt'),
+    'pvpduel.txt': serializeConfigText('pvpduel.txt')
+  };
+}
+
+function refreshCookieConfigStatus() {
+  state.configs = Object.keys(CONFIG_META).map(file => {
+    const data = readCookieConfig(file);
+    return { file, exists: data.rows.length > 0, count: data.rows.length };
+  });
+}
+
+const state = {
+  gateUnlocked: false,
+  isVercel: false,
+  session: { loggedIn: false, active: null, chars: [] },
+  actions: [],
+  configs: [],
+  selected: null,
+  input: {},
+  job: null,
+  lastJobLabel: '',
+  lastJobEnded: false,
+  logs: [],
+  search: '',
+  logFilter: '',
+  categoryFilter: 'all',
+  autoScroll: true,
+  expandedTerm: false,
+  sseConnected: false,
+  collapsedGroups: new Set(),
+  configEditor: { file: 'accounts.txt', rows: [], loserAction: 'pass' }
+};
+
+const ICON_PATHS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  sword: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  award: '<circle cx="12" cy="8" r="6"/><path d="M15.5 13.9 17 22l-5-3-5 3 1.5-8.1"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/>',
+  gamepad: '<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  sparkles: '<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/>',
+  snowflake: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/>',
+  scroll: '<path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/>',
+  trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'
+};
+
+function iconForAction(action) {
+  const id = action.id || '';
+  const g = action.group || '';
+  let key = 'activity';
+  if (id === 'play-web') key = 'gamepad';
+  else if (id.includes('status') || id === 'state') key = 'activity';
+  else if (id.includes('loop')) key = 'repeat';
+  else if (id.includes('mini')) key = 'gamepad';
+  else if (id.includes('gacha') || id.includes('lucky')) key = 'sparkles';
+  else if (id.includes('claim')) key = 'gift';
+  else if (id.includes('history')) key = 'history';
+  else if (id === 'missions') key = 'scroll';
+  else if (id.includes('level') || id === 'mission-only') key = 'trend';
+  else if (id.includes('academy')) key = 'book';
+  else if (id.includes('coop')) key = 'shield';
+  else if (id === 'pvp') key = 'sword';
+  else if (id.includes('dummy')) key = 'users';
+  else if (g === 'Daily') key = id === 'daily-login' ? 'calendar' : 'sun';
+  else if (g === 'Hunting') key = 'target';
+  else if (g === 'Thanksgiving') key = 'award';
+  else if (g === 'Christmas') key = 'snowflake';
+  else if (g === 'Misi & Level') key = 'sword';
+  else if (g === 'Karakter') key = 'user';
+  else if (g === 'Multi Account') key = 'layers';
+  return `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[key] || ICON_PATHS.activity}</svg>`;
+}
+
+async function call(url, opts = {}) {
+  const r = await fetch(url, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || 'Request gagal');
+  return data;
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function stripAnsi(text) {
+  return String(text).replace(/\x1b\[[0-9;]*m/g, '');
+}
+
+function isNoiseLine(text) {
+  return !text || /^[\s=\-*_~─│┌┐└┘├┤+|.]+$/.test(text);
+}
+
+function toast(message, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  $('toastHost').appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+function formatDuration(startedAt) {
+  if (!startedAt) return '00:00';
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function parseStructuredLine(text) {
+  const cleaned = text
+    .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/, '')
+    .replace(/^[-*•]+\s*/, '')
+    .trim();
+  let title = '';
+  let detail = cleaned;
+  let pill = '';
+
+  const colonIdx = cleaned.indexOf(':');
+  if (colonIdx > 1 && colonIdx < 36) {
+    title = cleaned.slice(0, colonIdx).trim();
+    detail = cleaned.slice(colonIdx + 1).trim();
+  }
+
+  const pipeIdx = detail.lastIndexOf('|');
+  if (pipeIdx > 0) {
+    const tail = detail.slice(pipeIdx + 1).trim();
+    if (tail.length <= 28) {
+      pill = tail;
+      detail = detail.slice(0, pipeIdx).trim();
+    }
+  }
+
+  return { title, detail: detail || cleaned, pill };
+}
+
+function classifyEvent(stream, rawText) {
+  const text = stripAnsi(rawText).trim();
+  const low = text.toLowerCase();
+  const parsed = parseStructuredLine(text);
+
+  if (stream === 'stderr' || /\b(error|err|gagal|failed|exception|fatal|timeout|ditolak)\b/.test(low)) {
+    return { kind: 'error', tag: 'ERROR', text, ...parsed };
+  }
+  if (stream === 'system') {
+    return { kind: 'system', tag: 'SISTEM', text, ...parsed };
+  }
+  if (/\b(win|menang|reward|claim|klaim|berhasil|sukses|success|level up|sudah diklaim|siap diklaim|selesai|ok)\b/.test(low)) {
+    return { kind: 'success', tag: 'SUKSES', text, ...parsed };
+  }
+  if (/\b(battle|attack|jutsu|serang|boss|stage|round|turn|eudemon|thanksgiving battle|christmas battle|siap battle)\b/.test(low)) {
+    return { kind: 'battle', tag: 'BATTLE', text, ...parsed };
+  }
+  return { kind: 'info', tag: 'INFO', text, ...parsed };
+}
+
+function renderAuthOrApp() {
+  if (!state.gateUnlocked) {
+    $('appCodeGate').classList.remove('hidden');
+    $('authGate').classList.add('hidden');
+    $('appShell').classList.add('hidden');
+    return;
+  }
+
+  $('appCodeGate').classList.add('hidden');
+  const loggedIn = Boolean(state.session.active);
+  $('authGate').classList.toggle('hidden', loggedIn);
+  $('appShell').classList.toggle('hidden', !loggedIn);
+
+  if (!loggedIn) {
+    const hasChars = state.session.chars.length > 0;
+    $('loginStep').classList.toggle('hidden', hasChars);
+    $('charsSection').classList.toggle('hidden', !hasChars);
+    if (hasChars) renderCharButtons($('chars'), pickCharacter);
+    return;
+  }
+
+  renderProfile();
+  renderSidebar();
+  renderWorkspace();
+  renderStatus();
+  renderActivity();
+}
+
+function renderSidebar() {
+  const q = state.search.trim().toLowerCase();
+  const filtered = q
+    ? state.actions.filter(a =>
+        a.label.toLowerCase().includes(q) ||
+        a.group.toLowerCase().includes(q) ||
+        (a.desc || '').toLowerCase().includes(q)
+      )
+    : state.actions;
+
+  const groups = [...new Set(filtered.map(a => a.group))];
+  const nav = $('nav');
+  if (!groups.length) {
+    nav.innerHTML = '<div class="nav-empty-msg">Tidak ada menu yang cocok.</div>';
+    return;
+  }
+
+  nav.innerHTML = groups.map(group => {
+    const items = filtered.filter(a => a.group === group);
+    const isCollapsed = !q && state.collapsedGroups.has(group);
+    return `
+      <section class="nav-group ${isCollapsed ? 'collapsed' : ''}" data-group="${escapeHtml(group)}">
+        <button type="button" class="nav-group-head" data-group="${escapeHtml(group)}" aria-expanded="${!isCollapsed}">
+          <span class="nav-group-title">
+            <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+            <span>${escapeHtml(group)}</span>
+          </span>
+          <span class="count">${items.length}</span>
+        </button>
+        <div class="nav-group-items">
+          ${items.map(a => `
+            <button type="button" class="nav-item ${a.mode === 'embed' ? 'featured' : ''} ${state.selected?.id === a.id ? 'selected' : ''}" data-id="${escapeHtml(a.id)}">
+              <span class="nav-item-left">
+                ${iconForAction(a)}
+                <span>${escapeHtml(a.label)}</span>
+              </span>
+              <i class="mode-dot ${escapeHtml(a.mode || 'once')}" title="${escapeHtml(a.mode || 'once')}"></i>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+    `;
+  }).join('');
+
+  nav.querySelectorAll('.nav-group-head').forEach(btn => {
+    btn.onclick = () => {
+      const grp = btn.dataset.group;
+      if (state.collapsedGroups.has(grp)) state.collapsedGroups.delete(grp);
+      else state.collapsedGroups.add(grp);
+      renderSidebar();
+    };
+  });
+
+  nav.querySelectorAll('.nav-item').forEach(btn => {
+    btn.onclick = () => {
+      const next = state.actions.find(a => a.id === btn.dataset.id);
+      if (!next) return;
+      selectAction(next);
+      if (window.innerWidth <= 960) closeMobileDrawer();
+    };
+  });
+}
+
+function selectAction(action) {
+  state.selected = action;
+  state.input = Object.fromEntries((action.fields || []).map(f => [f.name, f.value ?? '']));
+  renderSidebar();
+  renderWorkspace();
+}
+
+function renderProfile() {
+  const box = $('profileCard');
+  const active = state.session.active;
+  if (!active) return;
+
+  const initial = (active.name || 'N').trim().charAt(0).toUpperCase();
+  box.innerHTML = `
+    <div class="avatar-ring">${escapeHtml(initial)}</div>
+    <div class="nav-profile-meta">
+      <strong title="${escapeHtml(active.name)}">${escapeHtml(active.name)}</strong>
+      <small>Lv. ${escapeHtml(active.level)} · Slot ${escapeHtml(active.slot)}</small>
+    </div>
+    <div class="nav-profile-btns">
+      <button type="button" id="switchCharBtn" class="nav-pill-btn">Ganti</button>
+      <button type="button" id="logoutBtn" class="nav-pill-btn danger">Logout</button>
+    </div>
+  `;
+
+  $('switchCharBtn').onclick = openCharModal;
+  $('logoutBtn').onclick = doLogout;
+}
+
+function renderStatus() {
+  const sseClass = `sse-pill ${state.sseConnected ? 'connected' : ''}`;
+  const sseLabel = state.sseConnected ? 'Server Terhubung' : 'Menghubungkan...';
+  ['sseStatus', 'authSseStatus'].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.className = sseClass;
+    el.querySelector('span').textContent = sseLabel;
+  });
+
+  const pill = $('statusPill');
+  const text = $('statusText');
+  const badge = $('activityStateBadge');
+  const subtitle = $('activitySubtitle');
+
+  if (state.job) {
+    const dur = formatDuration(state.job.startedAt);
+    pill.className = 'status-pill running';
+    text.textContent = `RUNNING · ${state.job.label} · ${dur}`;
+    badge.className = 'activity-badge running';
+    badge.textContent = 'BERJALAN';
+    subtitle.textContent = `Sedang menjalankan: ${state.job.label}`;
+    $('metricTimer').textContent = dur;
+  } else {
+    pill.className = 'status-pill ready';
+    text.textContent = 'READY';
+    badge.className = `activity-badge ${state.lastJobEnded ? 'done' : 'idle'}`;
+    badge.textContent = state.lastJobEnded ? 'SELESAI' : 'IDLE';
+    if (state.lastJobEnded && state.lastJobLabel) {
+      subtitle.textContent = `Selesai menjalankan: ${state.lastJobLabel}`;
+    } else if (!state.logs.length) {
+      subtitle.textContent = 'Pilih menu di sebelah kiri dan klik Jalankan untuk melihat hasil secara real-time.';
+    }
+  }
+}
+
+function renderCharButtons(container, onPick) {
+  container.innerHTML = state.session.chars.map(c => {
+    const isActive = state.session.active && String(state.session.active.id) === String(c.id);
+    return `
+      <button type="button" class="char-card ${isActive ? 'active' : ''}" data-id="${escapeHtml(c.id)}">
+        <strong>${escapeHtml(c.name)}</strong>
+        <span>Lv. ${escapeHtml(c.level)} · ${escapeHtml(c.gender)} · Slot ${escapeHtml(c.slot)}</span>
+      </button>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.char-card').forEach(btn => {
+    btn.onclick = () => onPick(btn.dataset.id);
+  });
+}
+
+function renderWorkspace() {
+  const action = state.selected;
+  $('breadcrumbGroup').textContent = action ? action.group : 'NINJA SAGA BOT';
+  $('title').textContent = action ? action.label : 'Memuat...';
+
+  const modeBadge = $('modeBadge');
+  if (action && action.mode) {
+    modeBadge.textContent = action.mode.toUpperCase();
+    modeBadge.classList.remove('hidden');
+  } else {
+    modeBadge.classList.add('hidden');
+  }
+
+  const isEmbed = Boolean(action && action.mode === 'embed');
+  $('actionView').classList.toggle('hidden', isEmbed);
+  $('activityPanel').classList.toggle('hidden', isEmbed);
+  $('gameClientView').classList.toggle('hidden', !isEmbed);
+
+  if (isEmbed) return;
+
+  if (action) {
+    $('description').textContent = action.desc || `${action.group} · jalankan perintah lewat panel kontrol.`;
+
+    const fieldsEl = $('fields');
+    fieldsEl.innerHTML = (action.fields || []).map(f => `
+      <label class="field">
+        <span>${escapeHtml(f.label)}</span>
+        <input data-field="${escapeHtml(f.name)}" type="${escapeHtml(f.type || 'text')}" value="${escapeHtml(state.input[f.name] ?? '')}">
+      </label>
+    `).join('');
+
+    fieldsEl.querySelectorAll('input').forEach(inp => {
+      inp.oninput = () => {
+        state.input[inp.dataset.field] = inp.value;
+      };
+    });
+  }
+
+  $('run').disabled = Boolean(state.job);
+  $('stop').disabled = !state.job;
+
+  $('configStrip').innerHTML = state.configs.map(cfg => {
+    const label = CONFIG_META[cfg.file]?.label || cfg.file;
+    return `
+      <button type="button" class="cfg-badge ${cfg.exists && cfg.count > 0 ? 'ok' : 'missing'}" data-file="${escapeHtml(cfg.file)}">
+        <i></i>
+        <span>${escapeHtml(label)}: ${cfg.exists ? `${cfg.count} akun` : 'belum diisi'}</span>
+      </button>
+    `;
+  }).join('');
+
+  $('configStrip').querySelectorAll('.cfg-badge').forEach(btn => {
+    btn.onclick = () => openConfigModal(btn.dataset.file);
+  });
+}
+
+function renderActivity() {
+  const total = state.logs.length;
+  const successCount = state.logs.filter(x => x.kind === 'success').length;
+  const battleCount = state.logs.filter(x => x.kind === 'battle').length;
+  const errorCount = state.logs.filter(x => x.kind === 'error').length;
+
+  $('metricTotal').textContent = String(total);
+  $('metricSuccess').textContent = String(successCount);
+  $('metricBattle').textContent = String(battleCount);
+  $('metricError').textContent = String(errorCount);
+
+  const q = state.logFilter.trim().toLowerCase();
+  const cat = state.categoryFilter;
+  const filtered = state.logs.filter(item => {
+    if (cat !== 'all' && item.kind !== cat) return false;
+    if (q && !item.text.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const feedEl = $('activityFeed');
+  if (!filtered.length) {
+    feedEl.innerHTML = `
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg>
+        <strong>${total ? 'Tidak ada aktivitas sesuai filter' : 'Belum ada aktivitas berjalan'}</strong>
+        <span>${total ? 'Ubah kata kunci atau filter kategori di atas.' : 'Semua progres battle, klaim reward, dan status karakter akan tampil rapi di sini.'}</span>
+      </div>
+    `;
+  } else {
+    feedEl.innerHTML = filtered.map(item => `
+      <div class="event-card ${escapeHtml(item.kind)}">
+        <span class="event-tag">${escapeHtml(item.tag)}</span>
+        <div class="event-body">
+          ${item.title ? `<span class="event-title">${escapeHtml(item.title)}</span>` : ''}
+          <span class="event-detail">${escapeHtml(item.detail)}</span>
+          ${item.pill ? `<span class="event-pill">${escapeHtml(item.pill)}</span>` : ''}
+        </div>
+        <span class="event-time">${escapeHtml(new Date(item.at).toLocaleTimeString())}</span>
+      </div>
+    `).join('');
+  }
+  if (state.autoScroll) feedEl.scrollTop = feedEl.scrollHeight;
+}
+
+function pushLogChunk(entry) {
+  const lines = String(entry.text || '')
+    .split(/\r?\n/)
+    .map(l => stripAnsi(l).trim())
+    .filter(l => !isNoiseLine(l));
+
+  for (const line of lines) {
+    const parsed = classifyEvent(entry.stream, line);
+    state.logs.push({
+      stream: entry.stream,
+      at: entry.at,
+      kind: parsed.kind,
+      tag: parsed.tag,
+      text: parsed.text,
+      title: parsed.title,
+      detail: parsed.detail,
+      pill: parsed.pill
+    });
+  }
+  if (state.logs.length > 600) state.logs.splice(0, state.logs.length - 600);
+  renderActivity();
+}
+
+// Config Editor Modal
+async function openConfigModal(file = 'accounts.txt') {
+  state.configEditor.file = file;
+  $('configModal').classList.remove('hidden');
+  await loadConfigTab(file);
+}
+
+function closeConfigModal() {
+  $('configModal').classList.add('hidden');
+}
+
+function loadConfigTab(file) {
+  state.configEditor.file = file;
+  $('configTabs').querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.file === file);
+  });
+  $('configHelpText').textContent = CONFIG_META[file]?.help || '';
+
+  const res = readCookieConfig(file);
+  state.configEditor.rows = res.rows.map(r => ({ ...r }));
+  state.configEditor.loserAction = res.loserAction || 'pass';
+  renderConfigTable();
+}
+
+function renderConfigTable() {
+  const { file, rows, loserAction } = state.configEditor;
+  const isMulti = file === 'accounts.txt';
+  const isPvp = file === 'pvpduel.txt';
+
+  $('pvpOptionsBar').classList.toggle('hidden', !isPvp);
+  if (isPvp) $('pvpLoserAction').value = loserAction;
+
+  $('configTableHead').innerHTML = isMulti
+    ? '<tr><th>Username</th><th>Password</th><th>Target Level</th><th>Karakter / Slot</th><th class="col-action"></th></tr>'
+    : '<tr><th>Peran (Role)</th><th>Username</th><th>Password</th><th>Karakter / Slot</th><th class="col-action"></th></tr>';
+
+  if (!rows.length) {
+    $('configTableBody').innerHTML = '<tr><td colspan="5" class="table-empty-cell">Belum ada akun. Klik "+ Tambah Akun" untuk menambahkan.</td></tr>';
+    return;
+  }
+
+  $('configTableBody').innerHTML = rows.map((row, idx) => {
+    const roleOptions = isPvp
+      ? `<select data-idx="${idx}" data-key="role"><option value="winner" ${row.role === 'winner' ? 'selected' : ''}>winner</option><option value="loser" ${row.role === 'loser' ? 'selected' : ''}>loser</option></select>`
+      : `<input data-idx="${idx}" data-key="role" value="${escapeHtml(row.role || 'main')}" placeholder="main">`;
+
+    let slotControl = `<input data-idx="${idx}" data-key="slot" value="${escapeHtml(row.slot || (isMulti ? 'all' : '1'))}" placeholder="${isMulti ? 'all / 1 / 1,2' : '1'}">`;
+    if (Array.isArray(row._chars) && row._chars.length > 0) {
+      const currentSlot = String(row.slot || (isMulti ? 'all' : '1'));
+      const charOpts = row._chars.map(c =>
+        `<option value="${escapeHtml(c.slot)}" ${currentSlot === String(c.slot) ? 'selected' : ''}>Slot ${escapeHtml(c.slot)} · ${escapeHtml(c.name)} (Lv. ${escapeHtml(c.level)})</option>`
+      ).join('');
+      const allOpt = isMulti ? `<option value="all" ${currentSlot === 'all' ? 'selected' : ''}>Semua Karakter (all)</option>` : '';
+      slotControl = `<select data-idx="${idx}" data-key="slot">${allOpt}${charOpts}</select>`;
+    }
+
+    return `
+      <tr>
+        ${isMulti ? '' : `<td>${roleOptions}</td>`}
+        <td><input data-idx="${idx}" data-key="username" value="${escapeHtml(row.username || '')}" placeholder="Username"></td>
+        <td><input data-idx="${idx}" data-key="password" type="password" value="${escapeHtml(row.password || '')}" placeholder="Password"></td>
+        ${isMulti ? `<td><input data-idx="${idx}" data-key="targetLevel" type="number" value="${escapeHtml(row.targetLevel || '80')}" placeholder="80"></td>` : ''}
+        <td>
+          <div class="slot-cell">
+            ${slotControl}
+            <button type="button" class="mini-btn load-chars-btn" data-idx="${idx}" title="Login & pilih karakter dari akun ini">${row._loading ? '...' : 'Pilih Char'}</button>
+          </div>
+        </td>
+        <td><button type="button" class="mini-btn danger del-row-btn" data-idx="${idx}">Hapus</button></td>
+      </tr>
+    `;
+  }).join('');
+
+  $('configTableBody').querySelectorAll('input, select').forEach(el => {
+    el.oninput = () => {
+      const idx = Number(el.dataset.idx);
+      state.configEditor.rows[idx][el.dataset.key] = el.value;
+    };
+  });
+
+  $('configTableBody').querySelectorAll('.load-chars-btn').forEach(btn => {
+    btn.onclick = async () => {
+      const idx = Number(btn.dataset.idx);
+      const row = state.configEditor.rows[idx];
+      if (!row.username || !row.password) {
+        return toast('Isi Username dan Password dahulu untuk memuat karakter.', 'error');
+      }
+      row._loading = true;
+      renderConfigTable();
+      try {
+        const res = await call('/api/session/inspect-chars', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user: row.username, pass: row.password })
+        });
+        row._chars = res.chars || [];
+        if (row._chars.length && (!row.slot || (isMulti && row.slot === ''))) {
+          row.slot = String(row._chars[0].slot);
+        }
+        toast(`${row._chars.length} karakter ditemukan untuk ${row.username}.`, 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        row._loading = false;
+        renderConfigTable();
+      }
+    };
+  });
+
+  $('configTableBody').querySelectorAll('.del-row-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.configEditor.rows.splice(Number(btn.dataset.idx), 1);
+      renderConfigTable();
+    };
+  });
+}
+
+async function pickCharacter(id) {
+  try {
+    state.session = await call('/api/session/character', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    closeCharModal();
+    renderAuthOrApp();
+    toast(`Selamat datang, ${state.session.active.name}!`, 'success');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function doLogout() {
+  try {
+    state.session = await call('/api/session/logout', { method: 'POST' });
+    renderAuthOrApp();
+    toast('Berhasil logout dari sesi UI.');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function openCharModal() {
+  renderCharButtons($('modalCharGrid'), pickCharacter);
+  $('charModal').classList.remove('hidden');
+}
+
+function closeCharModal() {
+  $('charModal').classList.add('hidden');
+}
+
+function toggleSidebar() {
+  if (window.innerWidth <= 960) {
+    const isOpen = $('sidebar').classList.toggle('open');
+    $('drawerBackdrop').classList.toggle('hidden', !isOpen);
+  } else {
+    $('appShell').classList.toggle('sidebar-collapsed');
+  }
+}
+
+function closeMobileDrawer() {
+  $('sidebar').classList.remove('open');
+  $('drawerBackdrop').classList.add('hidden');
+}
+
+async function init() {
+  try {
+    const [session, actions, job] = await Promise.all([
+      call('/api/session'),
+      call('/api/actions'),
+      call('/api/run/current')
+    ]);
+    state.session = session;
+    state.actions = actions;
+    state.job = job;
+    if (job) state.lastJobLabel = job.label;
+    refreshCookieConfigStatus();
+    if (!state.selected && actions[0]) {
+      const def = actions.find(a => a.mode !== 'embed') || actions[0];
+      state.selected = def;
+      state.input = Object.fromEntries((def.fields || []).map(f => [f.name, f.value ?? '']));
+    }
+    renderAuthOrApp();
+    renderStatus();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function connectSSE() {
+  const source = new EventSource('/api/events');
+  source.onopen = () => {
+    state.sseConnected = true;
+    renderStatus();
+  };
+  source.onerror = () => {
+    state.sseConnected = false;
+    renderStatus();
+  };
+  source.addEventListener('init', e => {
+    const rows = JSON.parse(e.data);
+    if (Array.isArray(rows) && rows.length) {
+      state.logs = [];
+      for (const row of rows) pushLogChunk(row);
+    }
+  });
+  source.addEventListener('log', e => pushLogChunk(JSON.parse(e.data)));
+  source.addEventListener('run', e => {
+    const nextJob = JSON.parse(e.data);
+    if (state.job && !nextJob) {
+      state.lastJobLabel = state.job.label;
+      state.lastJobEnded = true;
+    }
+    if (nextJob) {
+      state.lastJobLabel = nextJob.label;
+      state.lastJobEnded = false;
+    }
+    state.job = nextJob;
+    renderStatus();
+    if (state.session.active) renderWorkspace();
+  });
+}
+
+$('appCodeForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('appCodeBtn');
+  btn.disabled = true;
+  btn.querySelector('span').textContent = 'Memverifikasi...';
+  try {
+    const res = await call('/api/auth/app-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: $('appCodeInput').value })
+    });
+    if (res.unlocked) {
+      state.gateUnlocked = true;
+      $('appCodeInput').value = '';
+      toast('App Code terverifikasi.', 'success');
+      if (!state.isVercel) connectSSE();
+      await init();
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.querySelector('span').textContent = 'Verifikasi & Lanjutkan';
+  }
+};
+
+$('toggleAppCode').onclick = () => {
+  const inp = $('appCodeInput');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+};
+
+// Event bindings
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('loginBtn');
+  btn.disabled = true;
+  btn.querySelector('span').textContent = 'Memproses Login...';
+  try {
+    state.session = await call('/api/session/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user: $('user').value, pass: $('pass').value })
+    });
+    renderAuthOrApp();
+    toast(`Login berhasil (${state.session.chars.length} karakter ditemukan).`, 'success');
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.querySelector('span').textContent = 'Login & Muat Karakter';
+  }
+};
+
+$('backToLoginBtn').onclick = () => {
+  state.session.chars = [];
+  renderAuthOrApp();
+};
+
+$('togglePass').onclick = () => {
+  const pass = $('pass');
+  pass.type = pass.type === 'password' ? 'text' : 'password';
+};
+
+$('run').onclick = async () => {
+  if (!state.selected) return;
+  try {
+    await call('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        actionId: state.selected.id,
+        input: state.input,
+        configs: getAllSerializedConfigs()
+      })
+    });
+  } catch (err) {
+    toast(err.message, 'error');
+    pushLogChunk({ stream: 'stderr', text: err.message, at: new Date().toISOString() });
+  }
+};
+
+$('stop').onclick = () => {
+  call('/api/run/stop', { method: 'POST' })
+    .then(() => toast('Perintah stop dikirim ke proses.'))
+    .catch(err => toast(err.message, 'error'));
+};
+
+$('actionSearch').oninput = e => {
+  state.search = e.target.value;
+  renderSidebar();
+};
+
+$('logFilter').oninput = e => {
+  state.logFilter = e.target.value;
+  renderActivity();
+};
+
+$('filterChips').querySelectorAll('.chip').forEach(chip => {
+  chip.onclick = () => {
+    state.categoryFilter = chip.dataset.filter;
+    $('filterChips').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
+    renderActivity();
+  };
+});
+
+$('autoScrollBtn').onclick = () => {
+  state.autoScroll = !state.autoScroll;
+  $('autoScrollBtn').classList.toggle('active', state.autoScroll);
+  renderActivity();
+};
+
+$('expandTermBtn').onclick = () => {
+  state.expandedTerm = !state.expandedTerm;
+  $('activityPanel').classList.toggle('expanded', state.expandedTerm);
+  $('expandTermBtn').textContent = state.expandedTerm ? 'Perkecil' : 'Perluas';
+  $('expandTermBtn').classList.toggle('active', state.expandedTerm);
+};
+
+$('copyLogsBtn').onclick = async () => {
+  const text = state.logs.map(l => `[${new Date(l.at).toLocaleTimeString()}] [${l.tag}] ${l.text}`).join('\n');
+  if (!text) return toast('Belum ada aktivitas untuk disalin.');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Aktivitas disalin ke clipboard.', 'success');
+  } catch (_) {
+    toast('Gagal menyalin aktivitas.', 'error');
+  }
+};
+
+$('clear').onclick = () => {
+  state.logs = [];
+  state.lastJobEnded = false;
+  $('metricTimer').textContent = '00:00';
+  renderStatus();
+  renderActivity();
+};
+
+$('openConfigSidebarBtn').onclick = () => openConfigModal('accounts.txt');
+$('configTabs').querySelectorAll('.tab-btn').forEach(btn => {
+  btn.onclick = () => loadConfigTab(btn.dataset.file);
+});
+$('pvpLoserAction').onchange = e => {
+  state.configEditor.loserAction = e.target.value;
+};
+$('addConfigRowBtn').onclick = () => {
+  const file = state.configEditor.file;
+  if (file === 'accounts.txt') {
+    state.configEditor.rows.push({ username: '', password: '', targetLevel: '80', slot: 'all' });
+  } else if (file === 'coop_accounts.txt') {
+    state.configEditor.rows.push({ role: 'main', username: '', password: '', slot: '1' });
+  } else {
+    state.configEditor.rows.push({ role: 'winner', username: '', password: '', slot: '1' });
+  }
+  renderConfigTable();
+};
+$('saveConfigBtn').onclick = () => {
+  writeCookieConfig(state.configEditor.file, {
+    rows: state.configEditor.rows,
+    loserAction: state.configEditor.loserAction
+  });
+  refreshCookieConfigStatus();
+  renderWorkspace();
+  closeConfigModal();
+  toast(`Konfigurasi ${CONFIG_META[state.configEditor.file]?.label || state.configEditor.file} disimpan di Cookie Browser.`, 'success');
+};
+
+$('menuToggle').onclick = toggleSidebar;
+$('drawerBackdrop').onclick = closeMobileDrawer;
+
+// Embedded Game Client (ninjasaga.cc) controls
+$('gameQualitySelect').onchange = e => {
+  const val = e.target.value;
+  $('gameStage').className = `game-stage quality-${val}`;
+  document.body.classList.toggle('low-gfx-active', val === 'low' && !$('gameFrame').classList.contains('hidden'));
+};
+
+$('gameStartBtn').onclick = () => {
+  const frame = $('gameFrame');
+  frame.src = 'https://ninjasaga.cc/';
+  frame.classList.remove('hidden');
+  $('gamePlaceholder').classList.add('hidden');
+  $('gameStopBtn').classList.remove('hidden');
+  $('gameStartBtn').textContent = 'Muat Ulang';
+  document.body.classList.toggle('low-gfx-active', $('gameQualitySelect').value === 'low');
+};
+
+$('gameStopBtn').onclick = () => {
+  const frame = $('gameFrame');
+  frame.src = 'about:blank';
+  frame.classList.add('hidden');
+  $('gamePlaceholder').classList.remove('hidden');
+  $('gameStopBtn').classList.add('hidden');
+  $('gameStartBtn').textContent = 'Mulai Main';
+  document.body.classList.remove('low-gfx-active');
+};
+
+$('gameFullscreenBtn').onclick = () => {
+  const stage = $('gameStage');
+  if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+};
+
+$('gamePopupBtn').onclick = () => {
+  window.open('https://ninjasaga.cc/', 'nscc_ninjasaga_web', 'width=820,height=520,menubar=no,toolbar=no,location=no,status=no');
+};
+$('closeCharModal').onclick = closeCharModal;
+$('closeCharModalBg').onclick = closeCharModal;
+$('closeConfigModal').onclick = closeConfigModal;
+$('closeConfigModalBg').onclick = closeConfigModal;
+$('cancelConfigBtn').onclick = closeConfigModal;
+
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && state.session.active) {
+    e.preventDefault();
+    $('actionSearch').focus();
+  } else if (e.key === 'Escape') {
+    closeCharModal();
+    closeConfigModal();
+    closeMobileDrawer();
+  }
+});
+
+setInterval(() => {
+  if (state.job) renderStatus();
+}, 1000);
+
+async function bootstrap() {
+  try {
+    const status = await call('/api/auth/status');
+    state.gateUnlocked = Boolean(status.unlocked);
+    state.isVercel = Boolean(status.vercel);
+    renderAuthOrApp();
+    if (state.gateUnlocked) {
+      if (!state.isVercel) connectSSE();
+      await init();
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+bootstrap();

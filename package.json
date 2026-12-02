@@ -5,6 +5,10 @@
   "description": "Ninja Saga bot - NSCC MagnetScript (co-op minotaur feature)",
   "license": "UNLICENSED",
   "scripts": {
+    "ui:dev": "node ui/server.js",
+    "ui:build": "node ui/build.js",
+    "ui:serve": "node ui/server.js",
+    "ui:test": "node --test ui/server.test.js",
     "selftest": "node lib/pve_crypto.js --test && node lib/ns_pve_socket.js --selftest && node lib/ns_pve_node_websocket.js --selftest && node lib/ns_captcha_solver.js --selftest && node lib/ns_pve_battle.js --selftest",
     "coop": "node ns_coop_minotaur.js",
     "captcha:test": "node tools/captcha_runner.js",

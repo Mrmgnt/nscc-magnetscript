@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Magnet Saga Dev</title>
+  <link rel="icon" type="image/png" href="/Ninja_Saga.png">
+  <link rel="apple-touch-icon" href="/Ninja_Saga.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=sec4">
+</head>
+<body>
+  <div class="bg-backdrop" aria-hidden="true"></div>
+
+  <!-- STAGE 1: APP CODE VERIFICATION GATE -->
+  <section id="appCodeGate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/ninjasagalogo.png" alt="Ninja Saga" class="auth-logo">
+        <span class="auth-eyebrow">PRIVATE ACCESS GATE</span>
+      </div>
+
+      <div class="auth-header">
+        <img src="/Ninja_Saga.png" alt="Emblem" class="emblem">
+        <div>
+          <h1>Verifikasi App Code</h1>
+          <p>Masukkan kode akses aplikasi untuk membuka gerbang autentikasi Magnet Saga Dev.</p>
+        </div>
+      </div>
+
+      <form id="appCodeForm" class="login-form">
+        <label class="field">
+          <span>App Code</span>
+          <div class="password-wrap">
+            <input id="appCodeInput" type="password" placeholder="Masukkan App Code" autocomplete="off" required>
+            <button id="toggleAppCode" class="ghost-icon" type="button" aria-label="Tampilkan App Code">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </label>
+        <button id="appCodeBtn" class="btn btn-primary btn-lg" type="submit">
+          <span>Verifikasi &amp; Lanjutkan</span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <span class="auth-note">Protected by App Code Gate</span>
+        <span class="auth-note">cc: MrMagnet 2026</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STAGE 2: DEDICATED AUTHENTICATION GATE -->
+  <section id="authGate" class="auth-gate hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/ninjasagalogo.png" alt="Ninja Saga" class="auth-logo">
+        <span class="auth-eyebrow">MAGNET SAGA DEV</span>
+      </div>
+
+      <div id="loginStep" class="auth-step">
+        <div class="auth-header">
+          <img src="/Ninja_Saga.png" alt="Emblem" class="emblem">
+          <div>
+            <h1>Masuk ke Akun Ninja Saga</h1>
+            <p>Autentikasi terlebih dahulu untuk membuka menu bot dan kontrol karakter. Kredensial hanya tersimpan di memori server lokal.</p>
+          </div>
+        </div>
+
+        <form id="loginForm" class="login-form">
+          <label class="field">
+            <span>Username</span>
+            <input id="user" type="text" placeholder="Masukkan username akun" autocomplete="username" required>
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <div class="password-wrap">
+              <input id="pass" type="password" placeholder="Masukkan password" autocomplete="current-password" required>
+              <button id="togglePass" class="ghost-icon" type="button" aria-label="Tampilkan password">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </label>
+          <button id="loginBtn" class="btn btn-primary btn-lg" type="submit">
+            <span>Login &amp; Muat Karakter</span>
+          </button>
+        </form>
+      </div>
+
+      <div id="charsSection" class="chars-section hidden">
+        <div class="chars-head">
+          <div>
+            <span class="auth-eyebrow">PILIH SHINOBI</span>
+            <h2>Pilih Karakter Aktif</h2>
+          </div>
+          <button id="backToLoginBtn" class="mini-btn" type="button">Ganti Akun</button>
+        </div>
+        <div id="chars" class="char-grid"></div>
+      </div>
+
+      <div class="auth-footer">
+        <span id="authSseStatus" class="sse-pill">
+          <i class="dot"></i><span>Menghubungkan ke server...</span>
+        </span>
+        <span class="auth-note">cc: MrMagnet 2026</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN COMMAND CENTER SHELL -->
+  <div id="appShell" class="shell hidden">
+    <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Navigasi Aksi">
+      <div class="brand">
+        <img class="logo" src="/ninjasagalogo.png" alt="Ninja Saga">
+        <div class="brand-meta">
+          <span class="brand-title">MAGNET SAGA DEV</span>
+          <span id="sseStatus" class="sse-pill" title="Status koneksi server">
+            <i class="dot"></i><span>Menghubungkan...</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="actionSearch" type="search" placeholder="Cari menu..." autocomplete="off">
+        <kbd>/</kbd>
+      </div>
+
+      <nav id="nav" class="nav-groups"></nav>
+      <div class="sidebar-credit">cc: MrMagnet 2026</div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggle" class="icon-btn" type="button" title="Tampilkan / Sembunyikan Menu" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <div class="topbar-title-wrap">
+            <div class="breadcrumb">
+              <span id="breadcrumbGroup">NINJA SAGA BOT</span>
+              <span id="modeBadge" class="mode-badge hidden">ONCE</span>
+            </div>
+            <h1 id="title">Memuat...</h1>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="openConfigSidebarBtn" class="nav-config-btn" type="button" title="Kelola Akun & Konfigurasi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Kelola Akun</span>
+          </button>
+          <div id="profileCard" class="nav-profile-pill"></div>
+          <div id="statusPill" class="status-pill ready">
+            <i class="pulse-dot"></i>
+            <span id="statusText">READY</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="workspace-body">
+        <section id="actionView" class="panel action-panel">
+          <div class="action-top">
+            <p id="description" class="action-desc"></p>
+            <div class="action-controls">
+              <button id="run" class="btn btn-primary" type="button">
+                <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span>Jalankan</span>
+              </button>
+              <button id="stop" class="btn btn-danger" type="button" disabled>
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                <span>Stop</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="fields" class="fields-grid"></div>
+
+          <div class="config-strip-wrap">
+            <span class="strip-label">Konfigurasi Akun (Cookie Browser, klik untuk edit):</span>
+            <div id="configStrip" class="config-strip"></div>
+          </div>
+        </section>
+
+        <!-- INTEGRATED ACTIVITY & TELEMETRY PANEL -->
+        <section id="activityPanel" class="panel activity-panel">
+          <div class="activity-header">
+            <div class="activity-title-group">
+              <div class="activity-heading">
+                <h2>Aktivitas &amp; Hasil</h2>
+                <span id="activityStateBadge" class="activity-badge idle">IDLE</span>
+              </div>
+              <p id="activitySubtitle" class="activity-subtitle">Pilih menu di sebelah kiri dan klik Jalankan untuk melihat hasil secara real-time.</p>
+            </div>
+            <div class="toolbar-right">
+              <input id="logFilter" class="log-filter" type="search" placeholder="Cari aktivitas...">
+              <button id="autoScrollBtn" class="term-btn active" type="button">Auto-scroll</button>
+              <button id="copyLogsBtn" class="term-btn" type="button">Salin</button>
+              <button id="expandTermBtn" class="term-btn" type="button">Perluas</button>
+              <button id="clear" class="term-btn term-btn-clear" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                <span>Bersihkan</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="metrics-row">
+            <div class="metric-card">
+              <span class="metric-label">Total Info</span>
+              <strong id="metricTotal">0</strong>
+            </div>
+            <div class="metric-card success">
+              <span class="metric-label">Sukses &amp; Klaim</span>
+              <strong id="metricSuccess">0</strong>
+            </div>
+            <div class="metric-card battle">
+              <span class="metric-label">Battle &amp; Aksi</span>
+              <strong id="metricBattle">0</strong>
+            </div>
+            <div class="metric-card warn">
+              <span class="metric-label">Peringatan / Error</span>
+              <strong id="metricError">0</strong>
+            </div>
+            <div class="metric-card timer">
+              <span class="metric-label">Durasi</span>
+              <strong id="metricTimer">00:00</strong>
+            </div>
+          </div>
+
+          <div class="activity-toolbar">
+            <div class="filter-chips" id="filterChips">
+              <button class="chip active" data-filter="all" type="button">Semua</button>
+              <button class="chip" data-filter="success" type="button">Sukses &amp; Klaim</button>
+              <button class="chip" data-filter="battle" type="button">Battle</button>
+              <button class="chip" data-filter="info" type="button">Info</button>
+              <button class="chip" data-filter="error" type="button">Error &amp; Warn</button>
+            </div>
+          </div>
+
+          <div id="activityFeed" class="activity-feed">
+            <div class="empty-state">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg>
+              <strong>Belum ada aktivitas berjalan</strong>
+              <span>Semua progres battle, klaim reward, dan status karakter akan tampil rapi di sini.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- EMBEDDED WEB GAME CLIENT (NO SERVER INSTALL) -->
+        <section id="gameClientView" class="panel game-client-panel hidden">
+          <div class="game-toolbar">
+            <div class="game-toolbar-left">
+              <span class="game-badge">LOW GRAPHIC MODE</span>
+              <p class="game-hint">Dimuat langsung dari <strong>ninjasaga.cc</strong> tanpa file game di server. Gunakan popup ringan jika browser/server game memblokir embed.</p>
+            </div>
+            <div class="game-toolbar-right">
+              <label class="inline-field">
+                <span>Kualitas:</span>
+                <select id="gameQualitySelect">
+                  <option value="low" selected>Low Graphic (800×480)</option>
+                  <option value="balanced">Balanced (960×576)</option>
+                  <option value="full">Full Container</option>
+                </select>
+              </label>
+              <button id="gameStartBtn" class="btn btn-primary" type="button">Mulai Main</button>
+              <button id="gameStopBtn" class="term-btn hidden" type="button">Tutup Game</button>
+              <button id="gameFullscreenBtn" class="term-btn" type="button">Fullscreen</button>
+              <button id="gamePopupBtn" class="term-btn term-btn-accent" type="button">Buka Popup Ringan</button>
+            </div>
+          </div>
+
+          <div id="gameStage" class="game-stage quality-low">
+            <div id="gamePlaceholder" class="game-placeholder">
+              <img src="/Ninja_Saga.png" alt="Ninja Saga" class="emblem">
+              <strong>Siap Memainkan NinjaSaga.cc (Low Graphic)</strong>
+              <span>Klik <b>Mulai Main</b> untuk memuat di dalam halaman, atau <b>Buka Popup Ringan</b> untuk jendela terpisah hemat RAM/GPU.</span>
+            </div>
+            <iframe id="gameFrame" class="game-frame hidden" title="Ninja Saga Web Client" src="about:blank" allow="autoplay; fullscreen"></iframe>
+          </div>
+        </section>
+      </div>
+      <footer class="workspace-footer">Magnet Saga Dev · cc: MrMagnet 2026</footer>
+    </main>
+  </div>
+
+  <!-- CHARACTER SWITCHER MODAL -->
+  <div id="charModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="charModalTitle">
+    <div class="modal-backdrop" id="closeCharModalBg"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="charModalTitle">Ganti Karakter Aktif</h3>
+        <button id="closeCharModal" class="ghost-icon" type="button" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="modalCharGrid" class="char-grid"></div>
+    </div>
+  </div>
+
+  <!-- ACCOUNT & CONFIG MANAGER MODAL -->
+  <div id="configModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
+    <div class="modal-backdrop" id="closeConfigModalBg"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <span class="auth-eyebrow">PENGATURAN AKUN</span>
+          <h3 id="configModalTitle">Manajemen Akun &amp; Konfigurasi</h3>
+        </div>
+        <button id="closeConfigModal" class="ghost-icon" type="button" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="config-tabs" id="configTabs">
+        <button class="tab-btn active" data-file="accounts.txt" type="button">Multi Account</button>
+        <button class="tab-btn" data-file="coop_accounts.txt" type="button">Co-op Cerberus</button>
+        <button class="tab-btn" data-file="pvpduel.txt" type="button">PvP Duel</button>
+      </div>
+
+      <p id="configHelpText" class="config-help"></p>
+
+      <div id="pvpOptionsBar" class="pvp-options hidden">
+        <label class="inline-field">
+          <span>Aksi Akun Kalah (Loser Action):</span>
+          <select id="pvpLoserAction">
+            <option value="pass">Pass (Lebih cepat, tanpa dodge)</option>
+            <option value="dodge">Dodge (Default)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="config-table-wrap">
+        <table class="config-table">
+          <thead id="configTableHead"></thead>
+          <tbody id="configTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-footer">
+        <button id="addConfigRowBtn" class="mini-btn add-row-btn" type="button">+ Tambah Akun</button>
+        <div class="modal-footer-right">
+          <button id="cancelConfigBtn" class="mini-btn" type="button">Batal</button>
+          <button id="saveConfigBtn" class="btn btn-primary" type="button">Simpan Konfigurasi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+  <script src="/app.js?v=sec4"></script>
+</body>
+</html>

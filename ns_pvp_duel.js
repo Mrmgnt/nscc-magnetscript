@@ -7,7 +7,7 @@ const path = require('path');
 const c = require('./nsclient.js');
 const { PveSocket } = require('./lib/ns_pve_socket.js');
 
-const DEFAULT_FILE = path.join(__dirname, 'pvpduel.txt');
+const DEFAULT_FILE = process.env.NS_PVP_FILE || path.join(__dirname, 'pvpduel.txt');
 const RETRY_LIMIT = 3;
 const QUEUE_TIMEOUT_MS = 45000;
 const BATTLE_TIMEOUT_MS = 120000;
