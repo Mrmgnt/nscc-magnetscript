@@ -51,7 +51,7 @@ html, body {
     radial-gradient(circle at 18% 18%, rgba(245, 158, 11, 0.13), transparent 44%),
     radial-gradient(circle at 82% 78%, rgba(234, 88, 12, 0.13), transparent 45%),
     linear-gradient(135deg, rgba(7, 11, 18, 0.91), rgba(11, 18, 30, 0.88)),
-    url('/background2.png') center / cover no-repeat;
+    url('/background2.jpg') center / cover no-repeat;
   pointer-events: none;
 }
 
@@ -73,11 +73,10 @@ html, body {
   padding: 32px;
   border-radius: 22px;
   background:
-    linear-gradient(180deg, rgba(16, 24, 38, 0.94), rgba(9, 14, 23, 0.94)),
-    url('/background1.png') center / cover no-repeat;
+    linear-gradient(180deg, rgba(16, 24, 38, 0.96), rgba(9, 14, 23, 0.97)),
+    url('/background1.jpg') center / cover no-repeat;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(245, 158, 11, 0.08);
-  backdrop-filter: blur(22px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(245, 158, 11, 0.08);
 }
 
 .auth-brand {
@@ -150,12 +149,11 @@ html, body {
   gap: 12px;
   padding: 18px 15px;
   background:
-    linear-gradient(180deg, rgba(10, 16, 26, 0.97), rgba(7, 11, 18, 0.96)),
-    url('/background1.png') center / cover no-repeat;
+    linear-gradient(180deg, rgba(10, 16, 26, 0.98), rgba(7, 11, 18, 0.98)),
+    url('/background1.jpg') center / cover no-repeat;
   border-right: 1px solid var(--border-subtle);
-  backdrop-filter: blur(18px);
   overflow: hidden;
-  transition: transform 0.22s ease, opacity 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.18s ease;
 }
 
 .shell.sidebar-collapsed .sidebar {
@@ -394,8 +392,7 @@ html, body {
   justify-content: space-between;
   gap: 16px;
   padding: 15px 28px;
-  background: rgba(7, 11, 18, 0.82);
-  backdrop-filter: blur(14px);
+  background: rgba(7, 11, 18, 0.94);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -464,11 +461,10 @@ html, body {
 
 .panel {
   width: 100%;
-  background: var(--bg-card);
+  background: rgba(15, 23, 36, 0.94);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
   padding: 22px;
 }
 
@@ -751,7 +747,7 @@ html, body {
    CONFIG MANAGER MODAL
    ======================== */
 .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; }
-.modal-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px); }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.78); }
 .modal-card {
   position: relative;
   width: 100%;
@@ -1518,12 +1514,9 @@ body.low-gfx-active .bg-backdrop { background: #070b12 !important; }
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
-/* Smooth global UI feel & glassmorphism upgrades */
+/* Smooth global UI feel */
 .panel {
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-  animation: panelFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 0.2s ease;
 }
 
 @keyframes panelFadeUp {

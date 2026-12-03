@@ -340,7 +340,7 @@ assert.ok(waPayload.summary.includes('gold46000'));
     ];
     assert.equal(pickRoom(pwRooms, 5333, '84542').room.id, '5902');
     // Priority optimization tests: char_array + ta pre-filter, 2/3 & Lv100 preference, CP/CD anti-pass, timeouts
-    assert.equal(parseArgs([]).waitFullTimeout, 45000);
+    assert.equal(parseArgs([]).waitFullTimeout, 180000);
     assert.equal(parseArgs([]).hostStartTimeout, 75000);
     assert.equal(parseArgs(['--wait-full-timeout', '30000']).waitFullTimeout, 30000);
     const summaryCharMap = buildCharSummaryMap({

@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { spawn, execFile } = require('child_process');
 const client = require('../nsclient.js');
 const { mk } = require('../ns_crypto.js');
@@ -82,14 +83,18 @@ const EXTRA_MARKET_RECIPES = [
   }
 ];
 
+let _cachedOfficialRecipes = null;
 function getAllMarketRecipes() {
-  let official = [];
-  try {
-    if (fs.existsSync(FORGE_RECIPES_FILE)) {
-      official = JSON.parse(fs.readFileSync(FORGE_RECIPES_FILE, 'utf8')) || [];
-    }
-  } catch (_) {}
-  return [...official, ...EXTRA_MARKET_RECIPES];
+  if (_cachedOfficialRecipes === null) {
+    let official = [];
+    try {
+      if (fs.existsSync(FORGE_RECIPES_FILE)) {
+        official = JSON.parse(fs.readFileSync(FORGE_RECIPES_FILE, 'utf8')) || [];
+      }
+    } catch (_) {}
+    _cachedOfficialRecipes = official;
+  }
+  return [..._cachedOfficialRecipes, ...EXTRA_MARKET_RECIPES];
 }
 
 const PORT = Number(process.env.NSCC_UI_PORT || 37555);
@@ -1262,6 +1267,50 @@ async function api(req, res, url) {
   reply(req, res, 404, { error: 'Endpoint tidak ditemukan.' }, cookieQueue);
 }
 
+const STATIC_CACHE = new Map();
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg']);
+const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.ico', '.svg']);
+const MIME_TYPES = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8'
+};
+
+function getStaticEntry(filePath) {
+  let stat;
+  try {
+    stat = fs.statSync(filePath);
+    if (!stat.isFile()) return null;
+  } catch (_) {
+    return null;
+  }
+  const cached = STATIC_CACHE.get(filePath);
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+    return cached;
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  const buf = fs.readFileSync(filePath);
+  const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  const gzBuf = COMPRESSIBLE_EXTS.has(ext) ? zlib.gzipSync(buf, { level: 6 }) : null;
+  const entry = {
+    buf,
+    gzBuf,
+    etag,
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    isImage: IMAGE_EXTS.has(ext),
+    contentType: MIME_TYPES[ext] || 'text/html; charset=utf-8'
+  };
+  STATIC_CACHE.set(filePath, entry);
+  return entry;
+}
+
 function serve(req, res) {
   const host = req.headers.host || `127.0.0.1:${PORT}`;
   const url = new URL(req.url, `http://${host}`);
@@ -1272,29 +1321,41 @@ function serve(req, res) {
   const file = path.resolve(DIST, '.' + wanted);
   const assetDir = path.join(__dirname, 'Asset');
   const asset = path.resolve(assetDir, '.' + wanted);
-  const output = file.startsWith(DIST) && fs.existsSync(file)
-    ? file
-    : asset.startsWith(assetDir) && fs.existsSync(asset)
-      ? asset
-      : path.join(DIST, 'index.html');
-  if (!fs.existsSync(output)) return reply(req, res, 503, { error: 'UI belum dibuild. Jalankan npm run ui:build.' });
-  const types = {
-    '.js': 'text/javascript; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.webp': 'image/webp',
-    '.ico': 'image/x-icon',
-    '.svg': 'image/svg+xml',
-    '.json': 'application/json; charset=utf-8'
-  };
-  res.writeHead(200, {
+
+  let entry = null;
+  if (file.startsWith(DIST)) entry = getStaticEntry(file);
+  if (!entry && asset.startsWith(assetDir)) entry = getStaticEntry(asset);
+  if (!entry) entry = getStaticEntry(path.join(DIST, 'index.html'));
+  if (!entry) return reply(req, res, 503, { error: 'UI belum dibuild. Jalankan npm run ui:build.' });
+
+  const cacheControl = entry.isImage
+    ? 'public, max-age=86400, stale-while-revalidate=604800'
+    : 'public, max-age=0, must-revalidate';
+
+  const headers = {
     ...getSecurityHeaders(req),
-    'Content-Type': types[path.extname(output).toLowerCase()] || 'text/html; charset=utf-8',
-    'Cache-Control': 'no-store'
-  });
-  fs.createReadStream(output).pipe(res);
+    'Content-Type': entry.contentType,
+    'Cache-Control': cacheControl,
+    'ETag': entry.etag,
+    'Vary': 'Accept-Encoding'
+  };
+
+  if (req.headers['if-none-match'] === entry.etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  if (entry.gzBuf && /\bgzip\b/i.test(acceptEnc)) {
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = entry.gzBuf.length;
+    res.writeHead(200, headers);
+    return res.end(entry.gzBuf);
+  }
+
+  headers['Content-Length'] = entry.buf.length;
+  res.writeHead(200, headers);
+  return res.end(entry.buf);
 }
 
 if (require.main === module) {

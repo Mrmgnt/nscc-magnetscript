@@ -53,7 +53,7 @@ const AUTO_SKILL_PRIORITY = ['345', '803', '633', '629', '632', '638', '623', '7
 const AOE_SKILL_IDS = String((process.env && process.env.NS_COOP_AOE_SKILL_IDS) || '632,638,623,728').split(',').map(id => id.trim()).filter(Boolean);
 const STUN_SKILL_ID = String((process.env && process.env.NS_COOP_STUN_SKILL_ID) || '345').trim();
 const DEFAULT_BATTLE_TIMEOUT_MS = 3600000;
-const DEFAULT_WAIT_FULL_TIMEOUT_MS = 45000;
+const DEFAULT_WAIT_FULL_TIMEOUT_MS = 180000;
 const DEFAULT_HOST_START_TIMEOUT_MS = 75000;
 const ENERGY_RECHECK_MS = 15 * 60 * 1000;
 const CAPTCHA_JOIN_TIMEOUT_MS = 4000;

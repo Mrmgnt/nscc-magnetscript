@@ -8,8 +8,9 @@
   <link rel="apple-touch-icon" href="/Ninja_Saga.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=sec5">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="/style.css?v=sec6">
 </head>
 <body>
   <div class="bg-backdrop" aria-hidden="true"></div>
@@ -240,7 +241,7 @@
 
           <div id="cerberusBody" class="cerberus-body hidden">
             <div class="cerberus-art-wrap">
-              <img src="/cerberus.png" alt="Lv83 Cerberus" class="cerberus-sprite">
+              <img src="/cerberus.png" alt="Lv83 Cerberus" class="cerberus-sprite" loading="lazy" decoding="async">
               <div id="cerberusDmgOverlay" class="cerberus-dmg-overlay" aria-hidden="true"></div>
             </div>
             <div id="cerberusBars" class="cerberus-bars"></div>
@@ -343,7 +344,7 @@
 
           <div id="gameStage" class="game-stage quality-low">
             <div id="gamePlaceholder" class="game-placeholder">
-              <img src="/Ninja_Saga.png" alt="Ninja Saga" class="emblem">
+              <img src="/Ninja_Saga.png" alt="Ninja Saga" class="emblem" loading="lazy" decoding="async">
               <strong>Siap Memainkan NinjaSaga.cc (Low Graphic)</strong>
               <span>Klik <b>Mulai Main</b> untuk memuat di dalam halaman, atau <b>Buka Popup Ringan</b> untuk jendela terpisah hemat RAM/GPU.</span>
             </div>
@@ -452,6 +453,6 @@
   </div>
 
   <div id="toastHost" class="toast-host" aria-live="polite"></div>
-  <script src="/app.js?v=sec5"></script>
+  <script src="/app.js?v=sec6" defer></script>
 </body>
 </html>

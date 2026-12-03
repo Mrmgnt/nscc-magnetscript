@@ -1218,7 +1218,8 @@ function renderActivity() {
       </div>
     `;
   } else {
-    feedEl.innerHTML = filtered.map(item => `
+    const visible = filtered.length > 150 ? filtered.slice(-150) : filtered;
+    feedEl.innerHTML = visible.map(item => `
       <div class="event-card ${escapeHtml(item.kind)}">
         <span class="event-tag">${escapeHtml(item.tag)}</span>
         <div class="event-body">
@@ -1503,7 +1504,16 @@ function renderCerberusMonitor() {
   });
 }
 
-function pushLogChunk(entry) {
+let _activityRaf = 0;
+function scheduleRenderActivity() {
+  if (_activityRaf) return;
+  _activityRaf = requestAnimationFrame(() => {
+    _activityRaf = 0;
+    renderActivity();
+  });
+}
+
+function pushLogChunk(entry, skipRender = false) {
   const lines = String(entry.text || '')
     .split(/\r?\n/)
     .map(l => stripAnsi(l).trim())
@@ -1525,8 +1535,11 @@ function pushLogChunk(entry) {
     });
   }
   if (state.logs.length > 600) state.logs.splice(0, state.logs.length - 600);
-  renderActivity();
-  if (cerberusUpdated) renderCerberusMonitor();
+  if (!skipRender) {
+    scheduleRenderActivity();
+    if (cerberusUpdated) renderCerberusMonitor();
+  }
+  return cerberusUpdated;
 }
 
 // Config Editor Modal
@@ -1748,7 +1761,12 @@ function connectSSE() {
     const rows = JSON.parse(e.data);
     if (Array.isArray(rows) && rows.length) {
       state.logs = [];
-      for (const row of rows) pushLogChunk(row);
+      let cerb = false;
+      for (const row of rows) {
+        if (pushLogChunk(row, true)) cerb = true;
+      }
+      scheduleRenderActivity();
+      if (cerb) renderCerberusMonitor();
     }
   });
   source.addEventListener('log', e => pushLogChunk(JSON.parse(e.data)));
