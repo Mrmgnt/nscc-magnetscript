@@ -8,10 +8,90 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const client = require('../nsclient.js');
-const { sanitizeUiLogText, resolveIdName } = require('../lib/ns_item_resolver.js');
+const { mk } = require('../ns_crypto.js');
+const { sanitizeUiLogText, resolveIdName, getSkillMeta } = require('../lib/ns_item_resolver.js');
+
+const SKILL_CATEGORY_LABELS = {
+  fire: 'Fire',
+  water: 'Water',
+  wind: 'Wind',
+  lightning: 'Lightning',
+  earth: 'Earth',
+  taijutsu: 'Taijutsu',
+  genjutsu: 'Genjutsu',
+  senjutsu: 'Senjutsu',
+  kinjutsu: 'Kinjutsu / Khusus'
+};
 
 const ROOT = path.resolve(__dirname, '..');
+const LOADOUT_FILE = path.join(ROOT, 'loadouts.json');
+const FORGE_RECIPES_FILE = path.join(ROOT, 'lib', 'game_forge_recipes.json');
 const DIST = path.join(__dirname, 'dist');
+const PROTECTED_SELL_IDS = new Set([
+  'item509', 'item899', 'item900', 'item901', 'item902',
+  'item634', 'item635', 'item1026', 'item1027'
+]);
+const EXTRA_MARKET_RECIPES = [
+  {
+    id: 'forge-fire-stone',
+    name: 'Fire Stone Pack (Material Forge)',
+    category: 'Material Forge',
+    materials: [{ id: 'item1144', qty: 10 }, { id: 'item901', qty: 2 }]
+  },
+  {
+    id: 'forge-wind-stone',
+    name: 'Wind Stone Pack (Material Forge)',
+    category: 'Material Forge',
+    materials: [{ id: 'item1145', qty: 10 }, { id: 'item902', qty: 2 }]
+  },
+  {
+    id: 'forge-water-stone',
+    name: 'Water Stone Pack (Material Forge)',
+    category: 'Material Forge',
+    materials: [{ id: 'item1146', qty: 10 }]
+  },
+  {
+    id: 'forge-lightning-stone',
+    name: 'Lightning Stone Pack (Material Forge)',
+    category: 'Material Forge',
+    materials: [{ id: 'item1147', qty: 10 }]
+  },
+  {
+    id: 'forge-earth-stone',
+    name: 'Earth Stone Pack (Material Forge)',
+    category: 'Material Forge',
+    materials: [{ id: 'item1148', qty: 10 }]
+  },
+  {
+    id: 'forge-kari-set',
+    name: 'Kari Exchange Bundle',
+    category: 'Kari & Event',
+    materials: [{ id: 'item634', qty: 20 }, { id: 'item635', qty: 20 }]
+  },
+  {
+    id: 'forge-tg-lucky',
+    name: 'Thanksgiving Lucky Draw (10x)',
+    category: 'Event Forge',
+    materials: [{ id: 'item925', qty: 20 }, { id: 'item923', qty: 10 }, { id: 'item924', qty: 10 }]
+  },
+  {
+    id: 'forge-xmas-tree',
+    name: 'Christmas Event Material Bundle',
+    category: 'Event Forge',
+    materials: [{ id: 'item852', qty: 10 }, { id: 'item853', qty: 10 }, { id: 'item856', qty: 10 }]
+  }
+];
+
+function getAllMarketRecipes() {
+  let official = [];
+  try {
+    if (fs.existsSync(FORGE_RECIPES_FILE)) {
+      official = JSON.parse(fs.readFileSync(FORGE_RECIPES_FILE, 'utf8')) || [];
+    }
+  } catch (_) {}
+  return [...official, ...EXTRA_MARKET_RECIPES];
+}
+
 const PORT = Number(process.env.NSCC_UI_PORT || 37555);
 const MAX_LOG_BUFFER = 400;
 const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
@@ -632,9 +712,148 @@ async function api(req, res, url) {
       const pets = Array.isArray(ex.player_pet) ? ex.player_pet : [];
       const activePetObj = pets.find(p => p && (p.equipped === true || p.equipped === 1 || p.equipped === '1'));
 
+      const senjutsuSkillIds = new Set(
+        (Array.isArray(ex.senjutsu) ? ex.senjutsu : [])
+          .map(s => String(s && (s.skill_id ?? s.skillId ?? s.id) || '').replace(/^skill/i, '').trim())
+          .filter(Boolean)
+      );
+      const allSkillIds = [...new Set([
+        ...(Array.isArray(x.character_skills) ? x.character_skills : []),
+        ...(Array.isArray(x.character_skill) ? x.character_skill : []),
+        ...senjutsuSkillIds
+      ].map(id => String(id).replace(/^skill/i, '').trim()).filter(Boolean))];
+
+      const mapSkillCategory = (rawId, isSenjutsu = false) => {
+        if (isSenjutsu || Number(rawId) >= 3000) return 'Senjutsu';
+        const meta = getSkillMeta('skill' + rawId);
+        return SKILL_CATEGORY_LABELS[meta.type] || 'Kinjutsu / Khusus';
+      };
+
+      const ownedSkills = allSkillIds.map(id => {
+        const meta = getSkillMeta('skill' + id);
+        return {
+          id,
+          name: meta.name || resolveIdName('skill' + id),
+          category: mapSkillCategory(id, senjutsuSkillIds.has(id)),
+          level: meta.level || 1
+        };
+      });
+
       const equippedSkills = (Array.isArray(x.character_equipped_skills) ? x.character_equipped_skills : [])
-        .map(id => resolveIdName('skill' + String(id).replace(/^skill/i, '')))
+        .map(rawId => {
+          const id = String(rawId).replace(/^skill/i, '').trim();
+          if (!id) return null;
+          const meta = getSkillMeta('skill' + id);
+          return {
+            id,
+            name: meta.name || resolveIdName('skill' + id),
+            category: mapSkillCategory(id, senjutsuSkillIds.has(id)),
+            level: meta.level || 1
+          };
+        })
         .filter(Boolean);
+
+      const normalizeGearList = (prefix, raw) => {
+        const counts = new Map();
+        const arr = Array.isArray(raw) ? raw : String(raw || '').split(',').map(v => v.trim()).filter(Boolean);
+        for (const entry of arr) {
+          const id = String(entry).split('_')[0].replace(new RegExp('^' + prefix, 'i'), '').trim();
+          if (!id || id === '0') continue;
+          const normId = `${prefix}${id}`;
+          counts.set(normId, (counts.get(normId) || 0) + 1);
+        }
+        return [...counts.entries()].map(([id, qty]) => ({ id, name: resolveIdName(id), qty }));
+      };
+
+      const invMapToList = (mapObj, category, sellable) => {
+        return Object.entries(mapObj).map(([rawKey, qty]) => {
+          const clean = String(rawKey).replace(/^item_?/i, '').trim();
+          const itemId = `item${clean}`;
+          return {
+            id: itemId,
+            name: resolveIdName(itemId),
+            qty: Number(qty) || 0,
+            category,
+            sellable,
+            protected: PROTECTED_SELL_IDS.has(itemId)
+          };
+        }).filter(it => it.qty > 0);
+      };
+
+      const ownedWeapons = normalizeGearList('wpn', x.character_weapon);
+      const ownedSets = normalizeGearList('set', x.character_body_set);
+      const ownedBacks = normalizeGearList('back', x.character_back_item);
+      const ownedAccessories = normalizeGearList('acc', x.character_accessory);
+      const ownedHairs = normalizeGearList('hair', x.character_inv_hair);
+
+      const eqWpnId = x.character_equipped_weapon ? `wpn${x.character_equipped_weapon}` : '';
+      const eqSetId = x.character_equipped_body_set ? `set${x.character_equipped_body_set}` : '';
+      const eqBackId = x.character_equipped_back_item ? `back${x.character_equipped_back_item}` : '';
+      const eqAccId = x.character_equipped_accessory ? `acc${x.character_equipped_accessory}` : '';
+
+      const consumableList = invMapToList(itemsMap, 'Consumable', true);
+      const essenceList = invMapToList(essenceMap, 'Essence', false);
+      const materialList = invMapToList(matMap, 'Material', true);
+      const currencyList = invMapToList(curMap, 'Currency & Token', false);
+
+      const inventory = [
+        ...consumableList,
+        ...essenceList,
+        ...materialList,
+        ...currencyList,
+        ...ownedWeapons.map(g => ({ ...g, category: 'Weapon', sellable: g.id !== eqWpnId, protected: g.id === eqWpnId })),
+        ...ownedSets.map(g => ({ ...g, category: 'Clothing Set', sellable: g.id !== eqSetId, protected: g.id === eqSetId })),
+        ...ownedBacks.map(g => ({ ...g, category: 'Back Item', sellable: g.id !== eqBackId, protected: g.id === eqBackId })),
+        ...ownedAccessories.map(g => ({ ...g, category: 'Accessory', sellable: g.id !== eqAccId, protected: g.id === eqAccId })),
+        ...ownedHairs.map(g => ({ ...g, category: 'Hairstyle', sellable: false, protected: false })),
+        ...pets.map(p => ({
+          id: `pet_${p.id}`,
+          name: `${p.name || 'Pet'} (Lv.${p.level || 1})`,
+          qty: 1,
+          category: 'Pet',
+          sellable: false,
+          protected: true
+        }))
+      ];
+
+      const isPrem = Boolean(login.isEmblem || Number(login.accountType) === 2);
+      const extraSlots = (x.character_inv_slots && typeof x.character_inv_slots === 'object') ? x.character_inv_slots : {};
+      const sumQty = arr => arr.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+      const inventorySummary = {
+        totalItems: inventory.reduce((s, it) => s + (Number(it.qty) || 0), 0),
+        categories: {
+          Consumable: { used: sumQty(consumableList), max: (isPrem ? 120 : 24) + (Number(extraSlots.item) || 0) },
+          Material: { used: sumQty(materialList), max: (isPrem ? 100 : 20) + (Number(extraSlots.material) || 0) },
+          Weapon: { used: sumQty(ownedWeapons), max: (isPrem ? 150 : 20) + (Number(extraSlots.weapon) || 0) },
+          'Clothing Set': { used: sumQty(ownedSets), max: (isPrem ? 150 : 20) + (Number(extraSlots.body_set) || 0) },
+          'Back Item': { used: sumQty(ownedBacks), max: (isPrem ? 150 : 20) + (Number(extraSlots.back) || 0) },
+          Accessory: { used: sumQty(ownedAccessories), max: (isPrem ? 150 : 20) + (Number(extraSlots.accessory) || 0) },
+          Essence: { used: sumQty(essenceList), max: (isPrem ? 150 : 20) + (Number(extraSlots.essence) || 0) },
+          Pet: { used: pets.length, max: (isPrem ? 175 : 20) + (Number(extraSlots.pet) || 0) }
+        }
+      };
+
+      const marketMaterials = [...invMapToList(matMap, 'Material', true), ...invMapToList(curMap, 'Currency', false)];
+      const marketRecipes = getAllMarketRecipes().map(rec => {
+        const requirements = rec.materials.map(req => {
+          const owned = getCnt(req.id);
+          const missing = Math.max(0, req.qty - owned);
+          return {
+            id: req.id,
+            name: resolveIdName(req.id),
+            required: req.qty,
+            owned,
+            missing
+          };
+        });
+        return {
+          id: rec.id,
+          name: resolveIdName(rec.id) || rec.name,
+          category: rec.category,
+          ready: requirements.every(r => r.missing === 0),
+          requirements
+        };
+      });
 
       let pveEnergy = null;
       let pveRank = null;
@@ -695,13 +914,32 @@ async function api(req, res, url) {
         },
         gear: {
           weapon: prefixId('wpn', x.character_equipped_weapon),
+          weaponId: x.character_equipped_weapon ? `wpn${x.character_equipped_weapon}` : '',
           bodySet: prefixId('set', x.character_equipped_body_set),
+          bodySetId: x.character_equipped_body_set ? `set${x.character_equipped_body_set}` : '',
           backItem: prefixId('back', x.character_equipped_back_item),
+          backItemId: x.character_equipped_back_item ? `back${x.character_equipped_back_item}` : '',
           accessory: prefixId('acc', x.character_equipped_accessory),
+          accessoryId: x.character_equipped_accessory ? `acc${x.character_equipped_accessory}` : '',
           hair: prefixId('hair', x.character_hair),
-          activePet: activePetObj ? (activePetObj.name || 'Pet Aktif') : 'Tidak ada'
+          activePet: activePetObj ? (activePetObj.name || 'Pet Aktif') : 'Tidak ada',
+          activePetId: activePetObj ? String(activePetObj.id) : ''
         },
+        pets: pets.map(p => ({
+          id: String(p.id),
+          name: p.name || 'Pet',
+          level: Number(p.level) || 1,
+          equipped: Boolean(p.equipped === true || p.equipped === 1 || p.equipped === '1')
+        })),
+        ownedSkills,
         equippedSkills,
+        inventory,
+        inventorySummary,
+        hasSwfIcons: fs.existsSync(path.join(__dirname, 'Asset', 'icons', 'skills')) || fs.existsSync(path.join(__dirname, 'Asset', 'icons', 'items')),
+        market: {
+          materials: marketMaterials,
+          recipes: marketRecipes
+        },
         items: {
           huntingPassport: getCnt('509'),
           ramen: getCnt('899'),
@@ -718,6 +956,14 @@ async function api(req, res, url) {
     } catch (err) {
       return reply(req, res, 500, { error: err.message || 'Gagal memuat status karakter.' }, cookieQueue);
     }
+  }
+  if (req.method === 'GET' && url.pathname === '/api/character/decks') {
+    if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
+    let presets = {};
+    try {
+      if (fs.existsSync(LOADOUT_FILE)) presets = JSON.parse(fs.readFileSync(LOADOUT_FILE, 'utf8')) || {};
+    } catch (_) {}
+    return reply(req, res, 200, { presets }, cookieQueue);
   }
   if (req.method === 'GET' && url.pathname === '/api/cerberus/status') {
     if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
@@ -910,6 +1156,107 @@ async function api(req, res, url) {
       emit(sess, 'run', null);
     });
     return reply(req, res, 202, { id: action.id }, cookieQueue);
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/character/pet') {
+    if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
+    const petId = String(data.petId || '').trim();
+    const active = Boolean(data.active);
+    if (!petId) return reply(req, res, 400, { error: 'Pet belum dipilih.' }, cookieQueue);
+    const login = await client.login(sess.user, sess.pass);
+    if (!login || !login.ok) return reply(req, res, 502, { error: 'Gagal login ke server.' }, cookieQueue);
+    await client.getCharacterByIdWithWait(login, sess.active.id, { maxWaitMs: 30000 });
+    const method = active ? 'CharacterDAO.activatePet' : 'CharacterDAO.deactivatePet';
+    const resPet = await client.amf(method, [login.sessionKey, Number(petId) || petId]);
+    const body = (resPet && resPet.body) || {};
+    if (resPet.fault || (body.status !== undefined && Number(body.status) !== 1)) {
+      return reply(req, res, 400, { error: body.error || body.message || 'Gagal mengubah status pet di server.' }, cookieQueue);
+    }
+    sess.charStatusCache = null;
+    return reply(req, res, 200, { ok: true }, cookieQueue);
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/character/decks') {
+    if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
+    const act = String(data.action || 'save');
+    const name = String(data.name || '').trim();
+    if (!name) return reply(req, res, 400, { error: 'Nama preset wajib diisi.' }, cookieQueue);
+
+    let presets = {};
+    try {
+      if (fs.existsSync(LOADOUT_FILE)) presets = JSON.parse(fs.readFileSync(LOADOUT_FILE, 'utf8')) || {};
+    } catch (_) {}
+
+    if (act === 'delete') {
+      delete presets[name];
+      fs.writeFileSync(LOADOUT_FILE, JSON.stringify(presets, null, 2), 'utf8');
+      return reply(req, res, 200, { ok: true, presets }, cookieQueue);
+    }
+
+    const skills = Array.isArray(data.skills)
+      ? data.skills.map(s => String(s).replace(/^skill/i, '').trim()).filter(Boolean)
+      : (presets[name] && Array.isArray(presets[name].skills) ? presets[name].skills : []);
+
+    if (act === 'save') {
+      presets[name] = {
+        ...(presets[name] || {}),
+        char_name: sess.active.name,
+        mode: String(data.mode || 'custom'),
+        skills,
+        created_at: new Date().toISOString()
+      };
+      fs.writeFileSync(LOADOUT_FILE, JSON.stringify(presets, null, 2), 'utf8');
+      return reply(req, res, 200, { ok: true, presets }, cookieQueue);
+    }
+
+    if (act === 'apply') {
+      const login = await client.login(sess.user, sess.pass);
+      if (!login || !login.ok) return reply(req, res, 502, { error: 'Gagal login ke server.' }, cookieQueue);
+      const chRes = await client.getCharacterByIdWithWait(login, sess.active.id, { maxWaitMs: 30000 });
+      if (!chRes || !chRes.ok || !chRes.result) return reply(req, res, 502, { error: 'Gagal membaca data karakter.' }, cookieQueue);
+      const h = mk(login.sessionKey);
+      const lv = Number(chRes.result.character_level) || Number(sess.active.level) || 1;
+      const arr = [login.sessionKey, sess.active.id, lv, 0, 0, [], 0, 0, 0, 0, ''];
+      const upd = await client.amf('CharacterService.updateCharacter', [
+        login.sessionKey, sess.active.id, lv, 0, 0, skills,
+        0, 0, 0, h.getArrayHash(arr), h.updateSequence(), 0, '', '1', '', 0, '', '', '', ''
+      ]);
+      const body = (upd && upd.body) || {};
+      if (upd.fault || (body.status !== undefined && Number(body.status) !== 1)) {
+        return reply(req, res, 400, { error: body.error || body.message || 'Server menolak perubahan skill deck.' }, cookieQueue);
+      }
+      sess.charStatusCache = null;
+      return reply(req, res, 200, { ok: true, presets }, cookieQueue);
+    }
+
+    return reply(req, res, 400, { error: 'Aksi deck tidak dikenal.' }, cookieQueue);
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/character/sell') {
+    if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
+    const rawId = String(data.itemId || '').trim();
+    const itemId = /^(item|wpn|set|back|acc|hair)\d+$/i.test(rawId)
+      ? rawId.toLowerCase()
+      : `item${rawId.replace(/^item_?/i, '')}`;
+    const qty = Math.max(1, parseInt(data.qty, 10) || 1);
+    const confirmProtected = Boolean(data.confirmProtected);
+    if (!rawId) return reply(req, res, 400, { error: 'Item tidak valid.' }, cookieQueue);
+    if (PROTECTED_SELL_IDS.has(itemId) && !confirmProtected) {
+      return reply(req, res, 400, {
+        error: `${resolveIdName(itemId)} termasuk item penting. Centang konfirmasi khusus jika tetap ingin menjual.`
+      }, cookieQueue);
+    }
+    const login = await client.login(sess.user, sess.pass);
+    if (!login || !login.ok) return reply(req, res, 502, { error: 'Gagal login ke server.' }, cookieQueue);
+    await client.getCharacterByIdWithWait(login, sess.active.id, { maxWaitMs: 30000 });
+    const h = mk(login.sessionKey);
+    const resSell = await client.amf('CharacterDAO.sellItem', [login.sessionKey, itemId, h.updateSequence(), qty]);
+    const body = (resSell && resSell.body) || {};
+    if (resSell.fault || (body.status !== undefined && Number(body.status) !== 1)) {
+      return reply(req, res, 400, { error: body.error || body.message || 'Gagal menjual item di server.' }, cookieQueue);
+    }
+    sess.charStatusCache = null;
+    return reply(req, res, 200, { ok: true, name: resolveIdName(itemId), qty }, cookieQueue);
   }
 
   reply(req, res, 404, { error: 'Endpoint tidak ditemukan.' }, cookieQueue);

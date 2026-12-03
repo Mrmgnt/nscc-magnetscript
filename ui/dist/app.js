@@ -137,7 +137,18 @@ const state = {
   cerberus: createDefaultCerberusState(),
   charStatus: null,
   charStatusLoading: false,
-  charStatusError: ''
+  charStatusError: '',
+  charTab: 'profile',
+  charDecks: {},
+  deckDraftName: 'Hunting House',
+  deckDraftSkills: [],
+  deckSearch: '',
+  invFilter: 'all',
+  invSearch: '',
+  marketFilter: 'all',
+  marketCat: 'all',
+  marketSearch: '',
+  sellTarget: null
 };
 
 const ICON_PATHS = {
@@ -439,8 +450,15 @@ async function loadCharacterStatus(force = false) {
   state.charStatusError = '';
   renderCharacterStatus();
   try {
-    const data = await call(`/api/character/status${force ? '?refresh=1' : ''}`);
+    const [data, deckRes] = await Promise.all([
+      call(`/api/character/status${force ? '?refresh=1' : ''}`),
+      call('/api/character/decks').catch(() => ({ presets: {} }))
+    ]);
     state.charStatus = data;
+    state.charDecks = (deckRes && deckRes.presets) || {};
+    if (!state.deckDraftSkills.length && Array.isArray(data.equippedSkills)) {
+      state.deckDraftSkills = data.equippedSkills.map(s => (typeof s === 'object' ? s.id : String(s)));
+    }
   } catch (err) {
     state.charStatusError = err.message || 'Gagal memuat status karakter.';
   } finally {
@@ -449,12 +467,111 @@ async function loadCharacterStatus(force = false) {
   }
 }
 
+function openSellModal(item) {
+  state.sellTarget = item;
+  $('sellItemDesc').textContent = `Item: ${item.name} (Stok tersedia: ${item.qty})`;
+  $('sellQtyInput').value = '1';
+  $('sellQtyInput').max = String(item.qty);
+  $('sellProtectCheck').checked = false;
+  $('sellProtectWrap').classList.toggle('hidden', !item.protected);
+  $('sellModal').classList.remove('hidden');
+}
+
+function closeSellModal() {
+  state.sellTarget = null;
+  $('sellModal').classList.add('hidden');
+}
+
+async function submitSellItem() {
+  const item = state.sellTarget;
+  if (!item) return;
+  const qty = Math.max(1, Math.min(item.qty, parseInt($('sellQtyInput').value, 10) || 1));
+  const confirmProtected = $('sellProtectCheck').checked;
+  if (item.protected && !confirmProtected) {
+    toast('Centang konfirmasi terlebih dahulu karena item ini dilindungi.', 'error');
+    return;
+  }
+  try {
+    $('confirmSellBtn').disabled = true;
+    const res = await call('/api/character/sell', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId: item.id, qty, confirmProtected })
+    });
+    toast(`Berhasil menjual ${res.name} x${res.qty}`, 'success');
+    closeSellModal();
+    await loadCharacterStatus(true);
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    $('confirmSellBtn').disabled = false;
+  }
+}
+
+function getElementKey(category) {
+  const c = String(category || '').toLowerCase();
+  if (c.includes('lightning')) return 'lightning';
+  if (c.includes('fire')) return 'fire';
+  if (c.includes('water')) return 'water';
+  if (c.includes('wind')) return 'wind';
+  if (c.includes('earth')) return 'earth';
+  if (c.includes('taijutsu')) return 'taijutsu';
+  if (c.includes('genjutsu')) return 'genjutsu';
+  if (c.includes('senjutsu')) return 'senjutsu';
+  return 'kinjutsu';
+}
+
+function elementIconSvg(elKey) {
+  const paths = {
+    lightning: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>',
+    fire: '<path d="M12 2c.5 3.5 3 5 3 8a4 4 0 0 1-8 0c0-2 1-4 2.5-5.5C9.5 6.5 11 7 11 7s-.5-3 1-5Z"/><path d="M12 22a6 6 0 0 0 6-6c0-4-3-7-6-10-3 3-6 6-6 10a6 6 0 0 0 6 6Z"/>',
+    water: '<path d="M12 2.7C12 2.7 6 9.5 6 14a6 6 0 0 0 12 0c0-4.5-6-11.3-6-11.3Z"/>',
+    wind: '<path d="M17.7 7.7A2.5 2.5 0 1 1 19 12H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>',
+    earth: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+    taijutsu: '<path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-3a2 2 0 0 0-4 0"/>',
+    genjutsu: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    senjutsu: '<path d="m12 2 2.9 6.2L22 9.2l-5 4.9 1.2 6.9L12 17.8 5.8 21 7 14.1 2 9.2l7.1-1L12 2Z"/>',
+    kinjutsu: '<circle cx="12" cy="12" r="9"/><path d="m12 7 3.5 6h-7L12 7Z"/><circle cx="12" cy="13" r="1.5"/>'
+  };
+  return `<svg class="el-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[elKey] || paths.kinjutsu}</svg>`;
+}
+
+function categoryIconSvg(category) {
+  const c = String(category || '').toLowerCase();
+  let path = ICON_PATHS.sparkles;
+  if (c.includes('weapon')) path = ICON_PATHS.sword;
+  else if (c.includes('set') || c.includes('clothing')) path = ICON_PATHS.shield;
+  else if (c.includes('back')) path = ICON_PATHS.layers;
+  else if (c.includes('accessory')) path = ICON_PATHS.award;
+  else if (c.includes('hair')) path = ICON_PATHS.user;
+  else if (c.includes('pet')) path = ICON_PATHS.users;
+  else if (c.includes('material')) path = ICON_PATHS.sparkles;
+  else if (c.includes('currency') || c.includes('token')) path = '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h5"/>';
+  else if (c.includes('consumable') || c.includes('essence')) path = ICON_PATHS.gift;
+  return `<svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+}
+
+function renderEntityIcon(kind, id, fallbackSvg, hasSwfIcons) {
+  if (!hasSwfIcons || !id) {
+    return `<span class="entity-icon-wrap">${fallbackSvg}</span>`;
+  }
+  const cleanId = escapeHtml(String(id).replace(/^pet_/, ''));
+  return `<span class="entity-icon-wrap"><img class="entity-icon-img" src="/icons/${escapeHtml(kind)}/${cleanId}.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"><span class="entity-icon-fb" style="display:none">${fallbackSvg}</span></span>`;
+}
+
 function renderCharacterStatus() {
   const panel = $('charStatusPanel');
   if (!panel) return;
   const visible = Boolean(state.selected && state.selected.id === 'state' && state.session && state.session.active);
   panel.classList.toggle('hidden', !visible);
   if (!visible) return;
+
+  const tabsEl = $('charStatusTabs');
+  if (tabsEl) {
+    tabsEl.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === state.charTab);
+    });
+  }
 
   const body = $('charStatusBody');
   const d = state.charStatus;
@@ -482,55 +599,391 @@ function renderCharacterStatus() {
   $('csSubline').textContent = `${d.rankName} (Cap Lv.${d.rankCap}) · ${d.gender} · ${d.examStatus}`;
 
   const fmt = n => (n != null && Number.isFinite(Number(n)) ? Number(n).toLocaleString('id-ID') : '-');
-  body.innerHTML = `
-    <div class="cs-grid-metrics">
-      <div class="cs-stat"><span>HP / CP Dasar</span><strong>${fmt(d.hp)} / ${fmt(d.cp)}</strong></div>
-      <div class="cs-stat"><span>Gold</span><strong>${fmt(d.gold)}</strong></div>
-      <div class="cs-stat"><span>Tokens</span><strong>${fmt(d.tokens)}</strong></div>
-      <div class="cs-stat"><span>Total XP</span><strong>${fmt(d.xp)}</strong></div>
-      <div class="cs-stat"><span>PvE Energy</span><strong>${d.pveEnergy != null ? fmt(d.pveEnergy) : '-'}</strong></div>
-      <div class="cs-stat"><span>Cerberus Rank / Score</span><strong>${d.pveRank != null ? '#' + fmt(d.pveRank) : '-'} / ${d.pveScore != null ? fmt(d.pveScore) : '-'}</strong></div>
-    </div>
-    <div class="cs-two-col">
-      <div class="cs-box">
-        <h4>Atribut &amp; Elemen</h4>
-        <div class="cs-kv-list">
-          <div><span>Fire / Water / Wind</span><b>${fmt(d.elements?.fire)} / ${fmt(d.elements?.water)} / ${fmt(d.elements?.wind)}</b></div>
-          <div><span>Lightning / Earth</span><b>${fmt(d.elements?.lightning)} / ${fmt(d.elements?.earth)}</b></div>
-          <div><span>Taijutsu / Genjutsu</span><b>${fmt(d.stats?.taijutsu)} / ${fmt(d.stats?.genjutsu)}</b></div>
-          <div><span>Summon / Control</span><b>${fmt(d.stats?.summon)} / ${fmt(d.stats?.control)}</b></div>
+  const skillLabel = s => (typeof s === 'object' ? s.name : String(s));
+
+  if (state.charTab === 'profile') {
+    const pets = Array.isArray(d.pets) ? d.pets : [];
+    body.innerHTML = `
+      <div class="cs-grid-metrics">
+        <div class="cs-stat"><span>HP / CP Dasar</span><strong>${fmt(d.hp)} / ${fmt(d.cp)}</strong></div>
+        <div class="cs-stat"><span>Gold</span><strong>${fmt(d.gold)}</strong></div>
+        <div class="cs-stat"><span>Tokens</span><strong>${fmt(d.tokens)}</strong></div>
+        <div class="cs-stat"><span>Total XP</span><strong>${fmt(d.xp)}</strong></div>
+        <div class="cs-stat"><span>PvE Energy</span><strong>${d.pveEnergy != null ? fmt(d.pveEnergy) : '-'}</strong></div>
+        <div class="cs-stat"><span>Cerberus Rank / Score</span><strong>${d.pveRank != null ? '#' + fmt(d.pveRank) : '-'} / ${d.pveScore != null ? fmt(d.pveScore) : '-'}</strong></div>
+      </div>
+      <div class="cs-two-col">
+        <div class="cs-box">
+          <h4>Atribut &amp; Elemen</h4>
+          <div class="cs-kv-list">
+            <div><span>Fire / Water / Wind</span><b>${fmt(d.elements?.fire)} / ${fmt(d.elements?.water)} / ${fmt(d.elements?.wind)}</b></div>
+            <div><span>Lightning / Earth</span><b>${fmt(d.elements?.lightning)} / ${fmt(d.elements?.earth)}</b></div>
+            <div><span>Taijutsu / Genjutsu</span><b>${fmt(d.stats?.taijutsu)} / ${fmt(d.stats?.genjutsu)}</b></div>
+            <div><span>Summon / Control</span><b>${fmt(d.stats?.summon)} / ${fmt(d.stats?.control)}</b></div>
+          </div>
+        </div>
+        <div class="cs-box">
+          <h4>Perlengkapan &amp; Kontrol Pet</h4>
+          <div class="cs-kv-list">
+            <div><span class="cs-gear-label">${categoryIconSvg('Weapon')} Weapon</span><b>${escapeHtml(d.gear?.weapon || '-')}</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Clothing Set')} Clothing Set</span><b>${escapeHtml(d.gear?.bodySet || '-')}</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Back Item')} Back Item</span><b>${escapeHtml(d.gear?.backItem || '-')}</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Accessory')} Accessory</span><b>${escapeHtml(d.gear?.accessory || '-')}</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Hairstyle')} Hairstyle</span><b>${escapeHtml(d.gear?.hair || '-')}</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Pet')} Pet Aktif</span><b>${escapeHtml(d.gear?.activePet || 'Tidak ada')}</b></div>
+          </div>
+          ${pets.length ? `
+            <div class="cs-pet-control">
+              <select id="csPetSelect">
+                ${pets.map(p => `<option value="${escapeHtml(p.id)}" ${p.equipped ? 'selected' : ''}>${escapeHtml(p.name)} (Lv.${p.level})${p.equipped ? ' [Aktif]' : ''}</option>`).join('')}
+              </select>
+              <button id="csPetActivateBtn" class="mini-btn" type="button">Pasang Pet</button>
+              <button id="csPetDeactivateBtn" class="mini-btn danger" type="button">Lepas Pet</button>
+            </div>
+          ` : ''}
+        </div>
+        <div class="cs-box">
+          <h4>Inventori Penting</h4>
+          <div class="cs-kv-list">
+            <div><span class="cs-gear-label">${categoryIconSvg('Essence')} Hunting Passport</span><b>${fmt(d.items?.huntingPassport)} tiket</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Consumable')} Ramen (+10) / Adv. Ramen</span><b>${fmt(d.items?.ramen)} / ${fmt(d.items?.advRamen)}</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Consumable')} Gan Fire God / Steel</span><b>${fmt(d.items?.ganFire)} / ${fmt(d.items?.ganSteel)}</b></div>
+            <div><span class="cs-gear-label">${categoryIconSvg('Material')} Crystal / Heart of Kari</span><b>${fmt(d.items?.crystalKari)} / ${fmt(d.items?.heartKari)}</b></div>
+          </div>
+        </div>
+        <div class="cs-box">
+          <h4>Skill Terpasang (${(d.equippedSkills || []).length})</h4>
+          <div class="cs-skill-tags">
+            ${(d.equippedSkills && d.equippedSkills.length)
+              ? d.equippedSkills.map(sk => {
+                  const elKey = getElementKey(typeof sk === 'object' ? sk.category : '');
+                  return `<span class="cs-skill-pill" data-el="${elKey}">${renderEntityIcon('skills', sk.id ? 'skill' + sk.id : '', elementIconSvg(elKey), d.hasSwfIcons)}<span>${escapeHtml(skillLabel(sk))}</span></span>`;
+                }).join('')
+              : '<span class="player-buff-empty">Belum ada skill terpasang</span>'}
+          </div>
         </div>
       </div>
-      <div class="cs-box">
-        <h4>Perlengkapan &amp; Pet</h4>
-        <div class="cs-kv-list">
-          <div><span>Weapon</span><b>${escapeHtml(d.gear?.weapon || '-')}</b></div>
-          <div><span>Clothing Set</span><b>${escapeHtml(d.gear?.bodySet || '-')}</b></div>
-          <div><span>Back Item</span><b>${escapeHtml(d.gear?.backItem || '-')}</b></div>
-          <div><span>Accessory</span><b>${escapeHtml(d.gear?.accessory || '-')}</b></div>
-          <div><span>Hairstyle</span><b>${escapeHtml(d.gear?.hair || '-')}</b></div>
-          <div><span>Pet Aktif</span><b>${escapeHtml(d.gear?.activePet || 'Tidak ada')}</b></div>
+    `;
+    const actBtn = $('csPetActivateBtn');
+    const deactBtn = $('csPetDeactivateBtn');
+    if (actBtn) {
+      actBtn.onclick = async () => {
+        const petId = $('csPetSelect').value;
+        try {
+          await call('/api/character/pet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ petId, active: true }) });
+          toast('Pet berhasil diaktifkan.', 'success');
+          loadCharacterStatus(true);
+        } catch (e) { toast(e.message, 'error'); }
+      };
+    }
+    if (deactBtn) {
+      deactBtn.onclick = async () => {
+        const petId = d.gear?.activePetId || $('csPetSelect').value;
+        try {
+          await call('/api/character/pet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ petId, active: false }) });
+          toast('Pet berhasil dinonaktifkan.', 'success');
+          loadCharacterStatus(true);
+        } catch (e) { toast(e.message, 'error'); }
+      };
+    }
+    return;
+  }
+
+  const owned = Array.isArray(d.ownedSkills) ? d.ownedSkills : [];
+  const SKILL_GROUP_ORDER = ['Lightning', 'Fire', 'Water', 'Wind', 'Earth', 'Taijutsu', 'Genjutsu', 'Senjutsu', 'Kinjutsu / Khusus'];
+  const groupBySkillCat = list => {
+    const map = new Map();
+    for (const item of list) {
+      const cat = item.category || 'Kinjutsu / Khusus';
+      if (!map.has(cat)) map.set(cat, []);
+      map.get(cat).push(item);
+    }
+    return [...map.entries()].sort((a, b) => {
+      const ia = SKILL_GROUP_ORDER.indexOf(a[0]);
+      const ib = SKILL_GROUP_ORDER.indexOf(b[0]);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  };
+
+  if (state.charTab === 'deck') {
+    const selectedSet = new Set(state.deckDraftSkills);
+    const selectedObjs = [...selectedSet].map(sid => owned.find(o => o.id === sid) || { id: sid, name: skillLabel(sid), category: Number(sid) >= 3000 ? 'Senjutsu' : 'Kinjutsu / Khusus' });
+    const normalCount = selectedObjs.filter(s => s.category !== 'Senjutsu').length;
+    const senjutsuCount = selectedObjs.filter(s => s.category === 'Senjutsu').length;
+    const presetNames = [...new Set(['Hunting House', 'PvE Cerberus', 'Daily & Leveling', 'PvP Duel', ...Object.keys(state.charDecks || {})])];
+    const q = state.deckSearch.trim().toLowerCase();
+    const filteredSkills = q ? owned.filter(sk => sk.name.toLowerCase().includes(q) || (sk.category || '').toLowerCase().includes(q)) : owned;
+
+    const groupedSelected = groupBySkillCat(selectedObjs);
+    const groupedPool = groupBySkillCat(filteredSkills);
+
+    body.innerHTML = `
+      <div class="cs-deck-bar">
+        <div class="cs-deck-inputs">
+          <label class="field">
+            <span>Pilih Preset / Mode</span>
+            <select id="csDeckPresetSel">
+              ${presetNames.map(n => `<option value="${escapeHtml(n)}" ${state.deckDraftName === n ? 'selected' : ''}>${escapeHtml(n)}${state.charDecks[n] ? ' (Tersimpan)' : ''}</option>`).join('')}
+            </select>
+          </label>
+          <label class="field">
+            <span>Nama Preset Baru / Kustom</span>
+            <input id="csDeckNameInput" type="text" value="${escapeHtml(state.deckDraftName)}">
+          </label>
+        </div>
+        <div class="cs-deck-actions">
+          <button id="csDeckSaveBtn" class="btn btn-ghost" type="button">Simpan Preset</button>
+          <button id="csDeckApplyBtn" class="btn btn-primary" type="button">Terapkan ke Karakter</button>
+          ${state.charDecks[state.deckDraftName] ? '<button id="csDeckDeleteBtn" class="btn btn-danger" type="button">Hapus Preset</button>' : ''}
+          <button id="csGoAcademyBtn" class="btn btn-ghost" type="button">Academy Learn Jutsu</button>
         </div>
       </div>
-      <div class="cs-box">
-        <h4>Inventori Penting</h4>
-        <div class="cs-kv-list">
-          <div><span>Hunting Passport</span><b>${fmt(d.items?.huntingPassport)} tiket</b></div>
-          <div><span>Ramen (+10) / Adv. Ramen</span><b>${fmt(d.items?.ramen)} / ${fmt(d.items?.advRamen)}</b></div>
-          <div><span>Gan Fire God / Steel</span><b>${fmt(d.items?.ganFire)} / ${fmt(d.items?.ganSteel)}</b></div>
-          <div><span>Crystal / Heart of Kari</span><b>${fmt(d.items?.crystalKari)} / ${fmt(d.items?.heartKari)}</b></div>
+      <div class="cs-deck-selected">
+        <div class="cs-pool-head">
+          <h4>Skill Dipilih</h4>
+          <span class="cs-deck-counter">Slot Normal: <b>${normalCount} / 8</b> · Senjutsu: <b>${senjutsuCount}</b></span>
+        </div>
+        ${groupedSelected.length
+          ? groupedSelected.map(([cat, list]) => {
+              const elKey = getElementKey(cat);
+              return `
+              <div class="cs-skill-group" data-el="${elKey}">
+                <span class="cs-skill-group-title" data-el="${elKey}">${elementIconSvg(elKey)}<span>${escapeHtml(cat)} (${list.length})</span></span>
+                <div class="cs-skill-tags">
+                  ${list.map(sk => `<button type="button" class="cs-skill-pill active-toggle" data-el="${elKey}" data-sid="${escapeHtml(sk.id)}">${renderEntityIcon('skills', 'skill' + sk.id, elementIconSvg(elKey), d.hasSwfIcons)}<span>${escapeHtml(sk.name)}</span><span class="skill-rm">×</span></button>`).join('')}
+                </div>
+              </div>
+            `;
+            }).join('')
+          : '<span class="player-buff-empty">Pilih skill dari daftar di bawah.</span>'}
+      </div>
+      <div class="cs-deck-pool">
+        <div class="cs-pool-head">
+          <h4>Semua Jutsu Dimiliki (${owned.length})</h4>
+          <input id="csDeckSearchInput" class="log-filter" type="search" placeholder="Cari nama jutsu / elemen..." value="${escapeHtml(state.deckSearch)}">
+        </div>
+        <div class="cs-skill-groups-wrap">
+          ${groupedPool.map(([cat, list]) => {
+            const elKey = getElementKey(cat);
+            return `
+            <div class="cs-skill-group" data-el="${elKey}">
+              <span class="cs-skill-group-title" data-el="${elKey}">${elementIconSvg(elKey)}<span>${escapeHtml(cat)} (${list.length})</span></span>
+              <div class="cs-skill-grid">
+                ${list.map(sk => {
+                  const active = selectedSet.has(sk.id);
+                  return `<button type="button" class="cs-skill-choice ${active ? 'selected' : ''}" data-el="${elKey}" data-sid="${escapeHtml(sk.id)}">${renderEntityIcon('skills', 'skill' + sk.id, elementIconSvg(elKey), d.hasSwfIcons)}<span>${escapeHtml(sk.name)}</span></button>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+          }).join('')}
         </div>
       </div>
-      <div class="cs-box">
-        <h4>Skill Terpasang (${(d.equippedSkills || []).length})</h4>
+    `;
+
+    $('csDeckPresetSel').onchange = e => {
+      const name = e.target.value;
+      state.deckDraftName = name;
+      if (state.charDecks[name] && Array.isArray(state.charDecks[name].skills)) {
+        state.deckDraftSkills = state.charDecks[name].skills.map(String);
+      }
+      renderCharacterStatus();
+    };
+    $('csDeckNameInput').oninput = e => { state.deckDraftName = e.target.value; };
+    $('csDeckSearchInput').oninput = e => { state.deckSearch = e.target.value; renderCharacterStatus(); };
+    $('csDeckSaveBtn').onclick = async () => {
+      try {
+        const res = await call('/api/character/decks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'save', name: state.deckDraftName, skills: state.deckDraftSkills })
+        });
+        state.charDecks = res.presets || state.charDecks;
+        toast(`Preset "${state.deckDraftName}" disimpan.`, 'success');
+        renderCharacterStatus();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('csDeckApplyBtn').onclick = async () => {
+      try {
+        await call('/api/character/decks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'apply', name: state.deckDraftName, skills: state.deckDraftSkills })
+        });
+        toast('Deck skill berhasil diterapkan ke karakter!', 'success');
+        loadCharacterStatus(true);
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    if ($('csDeckDeleteBtn')) {
+      $('csDeckDeleteBtn').onclick = async () => {
+        try {
+          const res = await call('/api/character/decks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', name: state.deckDraftName })
+          });
+          state.charDecks = res.presets || {};
+          toast(`Preset "${state.deckDraftName}" dihapus.`, 'info');
+          renderCharacterStatus();
+        } catch (e) { toast(e.message, 'error'); }
+      };
+    }
+    $('csGoAcademyBtn').onclick = () => {
+      const acad = state.actions.find(a => a.id === 'academy-once');
+      if (acad) selectAction(acad);
+    };
+    body.querySelectorAll('[data-sid]').forEach(btn => {
+      btn.onclick = () => {
+        const sid = btn.dataset.sid;
+        if (selectedSet.has(sid)) {
+          state.deckDraftSkills = state.deckDraftSkills.filter(x => x !== sid);
+        } else {
+          const skObj = owned.find(o => o.id === sid);
+          const isSen = (skObj && skObj.category === 'Senjutsu') || Number(sid) >= 3000;
+          if (!isSen && normalCount >= 8) {
+            toast('Maksimal 8 skill normal di deck! Lepas salah satu skill normal terlebih dahulu.', 'error');
+            return;
+          }
+          state.deckDraftSkills = [...state.deckDraftSkills, sid];
+        }
+        renderCharacterStatus();
+      };
+    });
+    return;
+  }
+
+  if (state.charTab === 'inventory') {
+    const items = Array.isArray(d.inventory) ? d.inventory : [];
+    const invSum = d.inventorySummary || { totalItems: items.reduce((s, it) => s + (Number(it.qty) || 0), 0), categories: {} };
+    const cats = ['all', ...new Set(items.map(i => i.category))];
+    const q = state.invSearch.trim().toLowerCase();
+    const filtered = items.filter(i => {
+      if (state.invFilter !== 'all' && i.category !== state.invFilter) return false;
+      if (q && !i.name.toLowerCase().includes(q) && !i.category.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const capEntries = Object.entries(invSum.categories || {});
+    body.innerHTML = `
+      <div class="cs-inv-cap-strip">
+        <span class="cs-cap-pill total">Total Item: <b>${fmt(invSum.totalItems)}</b></span>
+        ${capEntries.map(([catName, info]) => `
+          <span class="cs-cap-pill ${info.used >= info.max ? 'full' : ''}">${escapeHtml(catName)}: <b>${fmt(info.used)} / ${fmt(info.max)}</b></span>
+        `).join('')}
+      </div>
+      <div class="cs-inv-toolbar">
+        <div class="filter-chips">
+          ${cats.map(c => `<button type="button" class="chip ${state.invFilter === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${c === 'all' ? 'Semua' : escapeHtml(c)}</button>`).join('')}
+        </div>
+        <input id="csInvSearch" class="log-filter" type="search" placeholder="Cari nama item..." value="${escapeHtml(state.invSearch)}">
+      </div>
+      <div class="cs-inv-list">
+        ${filtered.length ? filtered.map((it, idx) => `
+          <div class="cs-inv-row">
+            <div class="cs-inv-left">
+              ${renderEntityIcon('items', it.id, categoryIconSvg(it.category), d.hasSwfIcons)}
+              <div class="cs-inv-info">
+                <strong>${escapeHtml(it.name)}</strong>
+                <span class="cs-inv-cat">${escapeHtml(it.category)}${it.protected ? ' · <span class="prot-tag">Dilindungi</span>' : ''}</span>
+              </div>
+            </div>
+            <div class="cs-inv-right">
+              <span class="cs-inv-qty">×${fmt(it.qty)}</span>
+              ${it.sellable ? `<button type="button" class="mini-btn danger cs-sell-btn" data-idx="${idx}">Jual</button>` : '<span class="cs-inv-nosell">-</span>'}
+            </div>
+          </div>
+        `).join('') : '<div class="char-status-loading">Tidak ada item yang cocok.</div>'}
+      </div>
+    `;
+    $('csInvSearch').oninput = e => { state.invSearch = e.target.value; renderCharacterStatus(); };
+    body.querySelectorAll('[data-cat]').forEach(btn => {
+      btn.onclick = () => { state.invFilter = btn.dataset.cat; renderCharacterStatus(); };
+    });
+    body.querySelectorAll('.cs-sell-btn').forEach(btn => {
+      btn.onclick = () => {
+        const item = filtered[Number(btn.dataset.idx)];
+        if (item) openSellModal(item);
+      };
+    });
+    return;
+  }
+
+  if (state.charTab === 'market') {
+    const recipes = (d.market && d.market.recipes) || [];
+    const mats = (d.market && d.market.materials) || [];
+    const marketCats = ['all', ...new Set(recipes.map(r => r.category))];
+    const mq = state.marketSearch.trim().toLowerCase();
+    const filteredRecipes = recipes.filter(r => {
+      if (state.marketFilter === 'ready' && !r.ready) return false;
+      if (state.marketFilter === 'missing' && r.ready) return false;
+      if (state.marketCat !== 'all' && r.category !== state.marketCat) return false;
+      if (mq && !r.name.toLowerCase().includes(mq) && !r.category.toLowerCase().includes(mq)) return false;
+      return true;
+    });
+    const readyCount = recipes.filter(r => r.ready).length;
+
+    const groupedMarket = [];
+    const catMap = new Map();
+    for (const r of filteredRecipes) {
+      if (!catMap.has(r.category)) catMap.set(r.category, []);
+      catMap.get(r.category).push(r);
+    }
+    for (const [cat, list] of catMap.entries()) groupedMarket.push([cat, list]);
+
+    body.innerHTML = `
+      <div class="cs-inv-toolbar">
+        <div class="filter-chips">
+          <button type="button" class="chip ${state.marketFilter === 'all' ? 'active' : ''}" data-mf="all">Semua (${recipes.length})</button>
+          <button type="button" class="chip ${state.marketFilter === 'ready' ? 'active' : ''}" data-mf="ready">Siap Craft (${readyCount})</button>
+          <button type="button" class="chip ${state.marketFilter === 'missing' ? 'active' : ''}" data-mf="missing">Kurang Bahan (${recipes.length - readyCount})</button>
+        </div>
+        <input id="csMarketSearch" class="log-filter" type="search" placeholder="Cari senjata / item forge..." value="${escapeHtml(state.marketSearch)}">
+      </div>
+      <div class="cs-inv-toolbar">
+        <div class="filter-chips">
+          ${marketCats.map(c => `<button type="button" class="chip ${state.marketCat === c ? 'active' : ''}" data-mc="${escapeHtml(c)}">${c === 'all' ? 'Semua Kategori' : escapeHtml(c)}</button>`).join('')}
+        </div>
+      </div>
+      ${groupedMarket.length ? groupedMarket.map(([cat, list]) => `
+        <div class="cs-market-group">
+          <h4 class="cs-market-group-title">${categoryIconSvg(cat)}<span>${escapeHtml(cat)} (${list.length})</span></h4>
+          <div class="cs-two-col">
+            ${list.map(rec => `
+              <div class="cs-box">
+                <div class="cs-recipe-head">
+                  <h4>${escapeHtml(rec.name)}</h4>
+                  <span class="cerberus-badge ${rec.ready ? 'live' : 'defeated'}">${rec.ready ? 'SIAP' : 'KURANG'}</span>
+                </div>
+                <div class="cs-kv-list">
+                  ${rec.requirements.map(r => `
+                    <div>
+                      <span>${escapeHtml(r.name)}</span>
+                      <b class="${r.missing > 0 ? 'text-danger' : 'text-ok'}">${fmt(r.owned)} / ${fmt(r.required)}${r.missing > 0 ? ` (Kurang ${fmt(r.missing)})` : ' ✓'}</b>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('') : '<div class="char-status-loading">Tidak ada resep yang cocok.</div>'}
+      <div class="cs-box cs-market-stock">
+        <h4>Semua Material Dimiliki (${mats.length})</h4>
         <div class="cs-skill-tags">
-          ${(d.equippedSkills && d.equippedSkills.length)
-            ? d.equippedSkills.map(sk => `<span class="cs-skill-pill">${escapeHtml(sk)}</span>`).join('')
-            : '<span class="player-buff-empty">Belum ada skill terpasang</span>'}
+          ${mats.length
+            ? mats.map(m => `<span class="cs-skill-pill" data-el="earth">${renderEntityIcon('items', m.id, categoryIconSvg('Material'), d.hasSwfIcons)}<span>${escapeHtml(m.name)} ×${fmt(m.qty)}</span></span>`).join('')
+            : '<span class="player-buff-empty">Belum ada material tercatat.</span>'}
         </div>
       </div>
-    </div>
-  `;
+    `;
+    $('csMarketSearch').oninput = e => { state.marketSearch = e.target.value; renderCharacterStatus(); };
+    body.querySelectorAll('[data-mf]').forEach(btn => {
+      btn.onclick = () => { state.marketFilter = btn.dataset.mf; renderCharacterStatus(); };
+    });
+    body.querySelectorAll('[data-mc]').forEach(btn => {
+      btn.onclick = () => { state.marketCat = btn.dataset.mc; renderCharacterStatus(); };
+    });
+  }
 }
 
 function selectAction(action) {
@@ -687,8 +1140,9 @@ function renderWorkspace() {
   }
 
   const isEmbed = Boolean(action && action.mode === 'embed');
-  $('actionView').classList.toggle('hidden', isEmbed);
-  $('activityPanel').classList.toggle('hidden', isEmbed);
+  const isStateView = Boolean(action && action.id === 'state' && state.session && state.session.active);
+  $('actionView').classList.toggle('hidden', isEmbed || isStateView);
+  $('activityPanel').classList.toggle('hidden', isEmbed || isStateView);
   $('gameClientView').classList.toggle('hidden', !isEmbed);
 
   if (isEmbed) {
@@ -1159,6 +1613,12 @@ async function pickCharacter(id) {
       body: JSON.stringify({ id })
     });
     state.charStatus = null;
+    state.deckDraftSkills = [];
+    const stateAction = state.actions.find(a => a.id === 'state');
+    if (stateAction) {
+      state.selected = stateAction;
+      state.input = {};
+    }
     closeCharModal();
     renderAuthOrApp();
     if (state.selected && (state.selected.id === 'coop-join' || state.selected.id === 'coop-host')) {
@@ -1219,12 +1679,15 @@ async function init() {
     if (job) state.lastJobLabel = job.label;
     refreshCookieConfigStatus();
     if (!state.selected && actions[0]) {
-      const def = actions.find(a => a.mode !== 'embed') || actions[0];
+      const def = actions.find(a => a.id === 'state') || actions.find(a => a.mode !== 'embed') || actions[0];
       state.selected = def;
       state.input = Object.fromEntries((def.fields || []).map(f => [f.name, f.value ?? '']));
     }
     renderAuthOrApp();
     renderStatus();
+    if (state.session && state.session.active && state.selected && state.selected.id === 'state') {
+      loadCharacterStatus();
+    }
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -1410,6 +1873,21 @@ $('expandTermBtn').onclick = () => {
 if ($('refreshCharStatusBtn')) {
   $('refreshCharStatusBtn').onclick = () => loadCharacterStatus(true);
 }
+if ($('charStatusTabs')) {
+  $('charStatusTabs').querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.charTab = btn.dataset.tab || 'profile';
+      renderCharacterStatus();
+    };
+  });
+}
+if ($('closeSellModal')) $('closeSellModal').onclick = closeSellModal;
+if ($('closeSellModalBg')) $('closeSellModalBg').onclick = closeSellModal;
+if ($('cancelSellBtn')) $('cancelSellBtn').onclick = closeSellModal;
+if ($('confirmSellBtn')) $('confirmSellBtn').onclick = submitSellItem;
+if ($('sellQtyOne')) $('sellQtyOne').onclick = () => { $('sellQtyInput').value = '1'; };
+if ($('sellQtyHalf')) $('sellQtyHalf').onclick = () => { if (state.sellTarget) $('sellQtyInput').value = String(Math.max(1, Math.floor(state.sellTarget.qty / 2))); };
+if ($('sellQtyMax')) $('sellQtyMax').onclick = () => { if (state.sellTarget) $('sellQtyInput').value = String(state.sellTarget.qty); };
 
 $('copyLogsBtn').onclick = async () => {
   const text = state.logs.map(l => `[${new Date(l.at).toLocaleTimeString()}] [${l.tag}] ${l.text}`).join('\n');

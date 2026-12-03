@@ -1,0 +1,1958 @@
+[
+  {
+    "id": "wpn822",
+    "name": "Ginko Tachi",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item604",
+        "qty": 1
+      },
+      {
+        "id": "item605",
+        "qty": 1
+      },
+      {
+        "id": "item600",
+        "qty": 1
+      },
+      {
+        "id": "item601",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn823",
+    "name": "Ginko Tachi: Ga",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 1
+      },
+      {
+        "id": "item635",
+        "qty": 2
+      },
+      {
+        "id": "item604",
+        "qty": 2
+      },
+      {
+        "id": "item605",
+        "qty": 2
+      },
+      {
+        "id": "item600",
+        "qty": 1
+      },
+      {
+        "id": "item601",
+        "qty": 1
+      },
+      {
+        "id": "item603",
+        "qty": 1
+      },
+      {
+        "id": "item602",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn824",
+    "name": "Ginko Tachi: Takeshi",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 2
+      },
+      {
+        "id": "item635",
+        "qty": 5
+      },
+      {
+        "id": "item604",
+        "qty": 3
+      },
+      {
+        "id": "item605",
+        "qty": 3
+      },
+      {
+        "id": "item600",
+        "qty": 2
+      },
+      {
+        "id": "item601",
+        "qty": 2
+      },
+      {
+        "id": "item603",
+        "qty": 1
+      },
+      {
+        "id": "item602",
+        "qty": 1
+      },
+      {
+        "id": "item607",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn825",
+    "name": "Ginko Tachi: Mestsu",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item606",
+        "qty": 5
+      },
+      {
+        "id": "item605",
+        "qty": 5
+      },
+      {
+        "id": "item600",
+        "qty": 3
+      },
+      {
+        "id": "item601",
+        "qty": 3
+      },
+      {
+        "id": "item602",
+        "qty": 2
+      },
+      {
+        "id": "item603",
+        "qty": 2
+      },
+      {
+        "id": "item607",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "wpn826",
+    "name": "Ginko Tachi: Ginko Messatsu",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item606",
+        "qty": 10
+      },
+      {
+        "id": "item605",
+        "qty": 10
+      },
+      {
+        "id": "item600",
+        "qty": 5
+      },
+      {
+        "id": "item601",
+        "qty": 5
+      },
+      {
+        "id": "item602",
+        "qty": 3
+      },
+      {
+        "id": "item603",
+        "qty": 3
+      },
+      {
+        "id": "item607",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "wpn827",
+    "name": "Byakko Claw: Rai",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 2
+      },
+      {
+        "id": "item635",
+        "qty": 5
+      },
+      {
+        "id": "item604",
+        "qty": 3
+      },
+      {
+        "id": "item605",
+        "qty": 3
+      },
+      {
+        "id": "item608",
+        "qty": 2
+      },
+      {
+        "id": "item609",
+        "qty": 2
+      },
+      {
+        "id": "item610",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn828",
+    "name": "Byakko Claw: Jinrai",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item604",
+        "qty": 5
+      },
+      {
+        "id": "item605",
+        "qty": 5
+      },
+      {
+        "id": "item608",
+        "qty": 3
+      },
+      {
+        "id": "item609",
+        "qty": 3
+      },
+      {
+        "id": "item610",
+        "qty": 2
+      },
+      {
+        "id": "item607",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn829",
+    "name": "Byakko Claw: Raiga",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item606",
+        "qty": 8
+      },
+      {
+        "id": "item605",
+        "qty": 8
+      },
+      {
+        "id": "item608",
+        "qty": 5
+      },
+      {
+        "id": "item609",
+        "qty": 5
+      },
+      {
+        "id": "item610",
+        "qty": 3
+      },
+      {
+        "id": "item607",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "wpn830",
+    "name": "Byakko Claw: Shishi Jinrai",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 10
+      },
+      {
+        "id": "item635",
+        "qty": 25
+      },
+      {
+        "id": "item606",
+        "qty": 12
+      },
+      {
+        "id": "item605",
+        "qty": 12
+      },
+      {
+        "id": "item608",
+        "qty": 7
+      },
+      {
+        "id": "item609",
+        "qty": 7
+      },
+      {
+        "id": "item610",
+        "qty": 4
+      },
+      {
+        "id": "item607",
+        "qty": 7
+      }
+    ]
+  },
+  {
+    "id": "wpn831",
+    "name": "Mutoh Katana: Futsu",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item627",
+        "qty": 5
+      },
+      {
+        "id": "item629",
+        "qty": 5
+      },
+      {
+        "id": "item624",
+        "qty": 3
+      },
+      {
+        "id": "item625",
+        "qty": 3
+      },
+      {
+        "id": "item626",
+        "qty": 2
+      },
+      {
+        "id": "item630",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn832",
+    "name": "Mutoh Katana: Muramasa",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item628",
+        "qty": 8
+      },
+      {
+        "id": "item629",
+        "qty": 8
+      },
+      {
+        "id": "item624",
+        "qty": 5
+      },
+      {
+        "id": "item625",
+        "qty": 5
+      },
+      {
+        "id": "item626",
+        "qty": 3
+      },
+      {
+        "id": "item630",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "wpn833",
+    "name": "Mutoh Katana: Ikken",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 10
+      },
+      {
+        "id": "item635",
+        "qty": 25
+      },
+      {
+        "id": "item628",
+        "qty": 12
+      },
+      {
+        "id": "item629",
+        "qty": 12
+      },
+      {
+        "id": "item624",
+        "qty": 7
+      },
+      {
+        "id": "item625",
+        "qty": 7
+      },
+      {
+        "id": "item626",
+        "qty": 4
+      },
+      {
+        "id": "item630",
+        "qty": 7
+      }
+    ]
+  },
+  {
+    "id": "wpn834",
+    "name": "Sessho Kunai",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 1
+      },
+      {
+        "id": "item635",
+        "qty": 2
+      },
+      {
+        "id": "item633",
+        "qty": 2
+      },
+      {
+        "id": "item614",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn835",
+    "name": "Sessho Kunai: Iwa",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 2
+      },
+      {
+        "id": "item635",
+        "qty": 5
+      },
+      {
+        "id": "item633",
+        "qty": 6
+      },
+      {
+        "id": "item614",
+        "qty": 4
+      },
+      {
+        "id": "item631",
+        "qty": 1
+      },
+      {
+        "id": "item632",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn836",
+    "name": "Sessho Kunai: Gedo",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item633",
+        "qty": 10
+      },
+      {
+        "id": "item614",
+        "qty": 6
+      },
+      {
+        "id": "item616",
+        "qty": 2
+      },
+      {
+        "id": "item631",
+        "qty": 1
+      },
+      {
+        "id": "item632",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn837",
+    "name": "Sessho Kunai: Kongo",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item633",
+        "qty": 16
+      },
+      {
+        "id": "item615",
+        "qty": 10
+      },
+      {
+        "id": "item616",
+        "qty": 3
+      },
+      {
+        "id": "item631",
+        "qty": 2
+      },
+      {
+        "id": "item632",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn838",
+    "name": "Sessho Kunai: Fudo Myoo",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 10
+      },
+      {
+        "id": "item635",
+        "qty": 25
+      },
+      {
+        "id": "item633",
+        "qty": 22
+      },
+      {
+        "id": "item615",
+        "qty": 12
+      },
+      {
+        "id": "item616",
+        "qty": 4
+      },
+      {
+        "id": "item631",
+        "qty": 3
+      },
+      {
+        "id": "item632",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "wpn839",
+    "name": "Yonkami Shuriken: Genbu",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item604",
+        "qty": 5
+      },
+      {
+        "id": "item605",
+        "qty": 5
+      },
+      {
+        "id": "item622",
+        "qty": 6
+      },
+      {
+        "id": "item623",
+        "qty": 2
+      },
+      {
+        "id": "item607",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn840",
+    "name": "Yonkami Shuriken: Shin Genbu",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item606",
+        "qty": 8
+      },
+      {
+        "id": "item605",
+        "qty": 8
+      },
+      {
+        "id": "item622",
+        "qty": 10
+      },
+      {
+        "id": "item623",
+        "qty": 3
+      },
+      {
+        "id": "item607",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "wpn841",
+    "name": "Yonkami Shuriken: Hokuto Genbu",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 10
+      },
+      {
+        "id": "item635",
+        "qty": 25
+      },
+      {
+        "id": "item606",
+        "qty": 12
+      },
+      {
+        "id": "item605",
+        "qty": 12
+      },
+      {
+        "id": "item622",
+        "qty": 14
+      },
+      {
+        "id": "item623",
+        "qty": 4
+      },
+      {
+        "id": "item607",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "wpn842",
+    "name": "wpn842",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 1
+      },
+      {
+        "id": "item635",
+        "qty": 2
+      },
+      {
+        "id": "item633",
+        "qty": 2
+      },
+      {
+        "id": "item618",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn843",
+    "name": "Tengu Umbrella: Mu",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 2
+      },
+      {
+        "id": "item635",
+        "qty": 5
+      },
+      {
+        "id": "item633",
+        "qty": 6
+      },
+      {
+        "id": "item618",
+        "qty": 4
+      },
+      {
+        "id": "item617",
+        "qty": 1
+      },
+      {
+        "id": "item632",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn844",
+    "name": "Tengu Umbrella: Hako",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item633",
+        "qty": 10
+      },
+      {
+        "id": "item618",
+        "qty": 6
+      },
+      {
+        "id": "item617",
+        "qty": 2
+      },
+      {
+        "id": "item631",
+        "qty": 1
+      },
+      {
+        "id": "item632",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn845",
+    "name": "Tengu Umbrella: Omiya",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item633",
+        "qty": 16
+      },
+      {
+        "id": "item618",
+        "qty": 10
+      },
+      {
+        "id": "item617",
+        "qty": 3
+      },
+      {
+        "id": "item631",
+        "qty": 2
+      },
+      {
+        "id": "item632",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn846",
+    "name": "Tengu Umbrella: Hachiman",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 10
+      },
+      {
+        "id": "item635",
+        "qty": 25
+      },
+      {
+        "id": "item633",
+        "qty": 22
+      },
+      {
+        "id": "item618",
+        "qty": 12
+      },
+      {
+        "id": "item617",
+        "qty": 4
+      },
+      {
+        "id": "item631",
+        "qty": 3
+      },
+      {
+        "id": "item632",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "wpn847",
+    "name": "Yanki Blade",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 1
+      },
+      {
+        "id": "item635",
+        "qty": 2
+      },
+      {
+        "id": "item633",
+        "qty": 2
+      },
+      {
+        "id": "item611",
+        "qty": 1
+      },
+      {
+        "id": "item612",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn848",
+    "name": "Yanki Blade: Yoruho",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 2
+      },
+      {
+        "id": "item635",
+        "qty": 5
+      },
+      {
+        "id": "item633",
+        "qty": 6
+      },
+      {
+        "id": "item611",
+        "qty": 2
+      },
+      {
+        "id": "item612",
+        "qty": 2
+      },
+      {
+        "id": "item613",
+        "qty": 1
+      },
+      {
+        "id": "item632",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn849",
+    "name": "Yanki Blade: Gyoho",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item633",
+        "qty": 10
+      },
+      {
+        "id": "item611",
+        "qty": 3
+      },
+      {
+        "id": "item612",
+        "qty": 3
+      },
+      {
+        "id": "item613",
+        "qty": 2
+      },
+      {
+        "id": "item631",
+        "qty": 1
+      },
+      {
+        "id": "item632",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn850",
+    "name": "Yanki Blade: Gokuho",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item633",
+        "qty": 16
+      },
+      {
+        "id": "item611",
+        "qty": 5
+      },
+      {
+        "id": "item612",
+        "qty": 5
+      },
+      {
+        "id": "item613",
+        "qty": 3
+      },
+      {
+        "id": "item631",
+        "qty": 2
+      },
+      {
+        "id": "item632",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn851",
+    "name": "Yanki Blade: Kagutsuchi",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 10
+      },
+      {
+        "id": "item635",
+        "qty": 25
+      },
+      {
+        "id": "item633",
+        "qty": 22
+      },
+      {
+        "id": "item611",
+        "qty": 7
+      },
+      {
+        "id": "item612",
+        "qty": 7
+      },
+      {
+        "id": "item613",
+        "qty": 4
+      },
+      {
+        "id": "item631",
+        "qty": 3
+      },
+      {
+        "id": "item632",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "wpn852",
+    "name": "Ape Rod: Juga",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 2
+      },
+      {
+        "id": "item635",
+        "qty": 5
+      },
+      {
+        "id": "item604",
+        "qty": 3
+      },
+      {
+        "id": "item605",
+        "qty": 3
+      },
+      {
+        "id": "item619",
+        "qty": 2
+      },
+      {
+        "id": "item620",
+        "qty": 2
+      },
+      {
+        "id": "item621",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn853",
+    "name": "Ape Rod: Senen O",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 4
+      },
+      {
+        "id": "item635",
+        "qty": 10
+      },
+      {
+        "id": "item604",
+        "qty": 5
+      },
+      {
+        "id": "item605",
+        "qty": 5
+      },
+      {
+        "id": "item619",
+        "qty": 3
+      },
+      {
+        "id": "item620",
+        "qty": 3
+      },
+      {
+        "id": "item621",
+        "qty": 2
+      },
+      {
+        "id": "item607",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn854",
+    "name": "Ape Rod: Goku",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 8
+      },
+      {
+        "id": "item635",
+        "qty": 16
+      },
+      {
+        "id": "item606",
+        "qty": 8
+      },
+      {
+        "id": "item605",
+        "qty": 8
+      },
+      {
+        "id": "item619",
+        "qty": 5
+      },
+      {
+        "id": "item620",
+        "qty": 5
+      },
+      {
+        "id": "item621",
+        "qty": 3
+      },
+      {
+        "id": "item607",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "wpn855",
+    "name": "Ape Rod: Seiten Taisei",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item634",
+        "qty": 10
+      },
+      {
+        "id": "item635",
+        "qty": 25
+      },
+      {
+        "id": "item606",
+        "qty": 12
+      },
+      {
+        "id": "item605",
+        "qty": 12
+      },
+      {
+        "id": "item619",
+        "qty": 7
+      },
+      {
+        "id": "item620",
+        "qty": 7
+      },
+      {
+        "id": "item621",
+        "qty": 4
+      },
+      {
+        "id": "item607",
+        "qty": 7
+      }
+    ]
+  },
+  {
+    "id": "wpn861",
+    "name": "Hunter Knife",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item604",
+        "qty": 1
+      },
+      {
+        "id": "item633",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn882",
+    "name": "Shichishito: Ushitora",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item713",
+        "qty": 10
+      },
+      {
+        "id": "item712",
+        "qty": 10
+      }
+    ]
+  },
+  {
+    "id": "wpn883",
+    "name": "Shichishito: Tora",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item713",
+        "qty": 25
+      },
+      {
+        "id": "item712",
+        "qty": 25
+      }
+    ]
+  },
+  {
+    "id": "wpn1029",
+    "name": "Sword of Ice",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item852",
+        "qty": 5
+      },
+      {
+        "id": "item853",
+        "qty": 5
+      },
+      {
+        "id": "item854",
+        "qty": 5
+      },
+      {
+        "id": "item855",
+        "qty": 5
+      },
+      {
+        "id": "item856",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "wpn1030",
+    "name": "Yukihashi Sword",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item852",
+        "qty": 10
+      },
+      {
+        "id": "item853",
+        "qty": 10
+      },
+      {
+        "id": "item854",
+        "qty": 10
+      },
+      {
+        "id": "item855",
+        "qty": 10
+      },
+      {
+        "id": "item856",
+        "qty": 10
+      },
+      {
+        "id": "item857",
+        "qty": 2
+      },
+      {
+        "id": "item858",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn1031",
+    "name": "Kokumo Sword",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item852",
+        "qty": 15
+      },
+      {
+        "id": "item853",
+        "qty": 15
+      },
+      {
+        "id": "item854",
+        "qty": 15
+      },
+      {
+        "id": "item855",
+        "qty": 15
+      },
+      {
+        "id": "item856",
+        "qty": 15
+      },
+      {
+        "id": "item857",
+        "qty": 5
+      },
+      {
+        "id": "item858",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "wpn1139",
+    "name": "Devil Wind II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 3
+      },
+      {
+        "id": "item905",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wpn1141",
+    "name": "Firemane Blade II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 5
+      },
+      {
+        "id": "item905",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "wpn1143",
+    "name": "Beetle King Shuriken II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 7
+      },
+      {
+        "id": "item905",
+        "qty": 5
+      },
+      {
+        "id": "item906",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "wpn1145",
+    "name": "Talon of Kinkaku II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 15
+      },
+      {
+        "id": "item905",
+        "qty": 13
+      },
+      {
+        "id": "item906",
+        "qty": 7
+      }
+    ]
+  },
+  {
+    "id": "wpn1149",
+    "name": "Thunderbird Sword II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 24
+      },
+      {
+        "id": "item905",
+        "qty": 17
+      },
+      {
+        "id": "item906",
+        "qty": 12
+      }
+    ]
+  },
+  {
+    "id": "wpn1151",
+    "name": "Alloy Hammer II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 30
+      },
+      {
+        "id": "item905",
+        "qty": 20
+      },
+      {
+        "id": "item906",
+        "qty": 15
+      },
+      {
+        "id": "item907",
+        "qty": 6
+      }
+    ]
+  },
+  {
+    "id": "wpn1153",
+    "name": "Cursed Staff of the Kraken II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 35
+      },
+      {
+        "id": "item905",
+        "qty": 27
+      },
+      {
+        "id": "item906",
+        "qty": 23
+      },
+      {
+        "id": "item907",
+        "qty": 15
+      }
+    ]
+  },
+  {
+    "id": "wpn1155",
+    "name": "Phantom Cross II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 40
+      },
+      {
+        "id": "item905",
+        "qty": 33
+      },
+      {
+        "id": "item906",
+        "qty": 25
+      },
+      {
+        "id": "item907",
+        "qty": 15
+      },
+      {
+        "id": "item908",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "wpn1157",
+    "name": "Divine Horn II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 45
+      },
+      {
+        "id": "item905",
+        "qty": 35
+      },
+      {
+        "id": "item906",
+        "qty": 27
+      },
+      {
+        "id": "item907",
+        "qty": 18
+      },
+      {
+        "id": "item908",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "wpn1159",
+    "name": "Beast King Sword II",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item904",
+        "qty": 50
+      },
+      {
+        "id": "item905",
+        "qty": 40
+      },
+      {
+        "id": "item906",
+        "qty": 30
+      },
+      {
+        "id": "item907",
+        "qty": 20
+      },
+      {
+        "id": "item908",
+        "qty": 10
+      },
+      {
+        "id": "item909",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn1194",
+    "name": "Roast Turkey Leg",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item918",
+        "qty": 1
+      },
+      {
+        "id": "item919",
+        "qty": 1
+      },
+      {
+        "id": "item920",
+        "qty": 1
+      },
+      {
+        "id": "item921",
+        "qty": 1
+      },
+      {
+        "id": "item922",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "wpn1195",
+    "name": "Rainbow Feather Fan",
+    "category": "Weapon",
+    "materials": [
+      {
+        "id": "item918",
+        "qty": 15
+      },
+      {
+        "id": "item919",
+        "qty": 15
+      },
+      {
+        "id": "item920",
+        "qty": 15
+      },
+      {
+        "id": "item921",
+        "qty": 15
+      },
+      {
+        "id": "item922",
+        "qty": 15
+      }
+    ]
+  },
+  {
+    "id": "skill378",
+    "name": "Kinjutsu: Pandora Box",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item930",
+        "qty": 10
+      },
+      {
+        "id": "item931",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "skill379",
+    "name": "Kinjutsu: Advance Pandora Box",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item930",
+        "qty": 15
+      },
+      {
+        "id": "item931",
+        "qty": 10
+      },
+      {
+        "id": "item857",
+        "qty": 2
+      },
+      {
+        "id": "item858",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "skill380",
+    "name": "Kinjutsu: Extreme Pandora Box",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item930",
+        "qty": 20
+      },
+      {
+        "id": "item931",
+        "qty": 15
+      },
+      {
+        "id": "item857",
+        "qty": 4
+      },
+      {
+        "id": "item858",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "skill381",
+    "name": "Kinjutsu: Ultimate Pandora Box",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item930",
+        "qty": 25
+      },
+      {
+        "id": "item931",
+        "qty": 20
+      },
+      {
+        "id": "item857",
+        "qty": 6
+      },
+      {
+        "id": "item858",
+        "qty": 6
+      }
+    ]
+  },
+  {
+    "id": "skill385",
+    "name": "Kinjutsu: Bewitching Eyes Illusion",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item1143",
+        "qty": 10
+      }
+    ]
+  },
+  {
+    "id": "skill435",
+    "name": "Kinjutsu: Takamagahara",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item713",
+        "qty": 200
+      },
+      {
+        "id": "item712",
+        "qty": 200
+      }
+    ]
+  },
+  {
+    "id": "skill596",
+    "name": "Kinjutsu: Gun Blasting",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item923",
+        "qty": 40
+      },
+      {
+        "id": "item924",
+        "qty": 30
+      }
+    ]
+  },
+  {
+    "id": "skill600",
+    "name": "Kinjutsu: Christmas Box",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item930",
+        "qty": 10
+      },
+      {
+        "id": "item931",
+        "qty": 8
+      }
+    ]
+  },
+  {
+    "id": "skill608",
+    "name": "Kinjutsu: Advanced Christmas Box",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item930",
+        "qty": 15
+      },
+      {
+        "id": "item931",
+        "qty": 12
+      },
+      {
+        "id": "item857",
+        "qty": 5
+      },
+      {
+        "id": "item858",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "skill859",
+    "name": "Kinjutsu: Bijuu Claw",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item713",
+        "qty": 100
+      },
+      {
+        "id": "item712",
+        "qty": 100
+      }
+    ]
+  },
+  {
+    "id": "skill861",
+    "name": "Kinjutsu: Bijuu Armor",
+    "category": "Skill / Jutsu",
+    "materials": [
+      {
+        "id": "item713",
+        "qty": 50
+      },
+      {
+        "id": "item712",
+        "qty": 50
+      }
+    ]
+  },
+  {
+    "id": "set1864",
+    "name": "Stylish Christmas Set",
+    "category": "Clothing Set",
+    "materials": [
+      {
+        "id": "item852",
+        "qty": 7
+      },
+      {
+        "id": "item853",
+        "qty": 7
+      },
+      {
+        "id": "item854",
+        "qty": 7
+      },
+      {
+        "id": "item855",
+        "qty": 7
+      },
+      {
+        "id": "item856",
+        "qty": 7
+      }
+    ]
+  },
+  {
+    "id": "set2046",
+    "name": "Lucky Turkey Suit",
+    "category": "Clothing Set",
+    "materials": [
+      {
+        "id": "item918",
+        "qty": 7
+      },
+      {
+        "id": "item919",
+        "qty": 7
+      },
+      {
+        "id": "item920",
+        "qty": 7
+      },
+      {
+        "id": "item921",
+        "qty": 7
+      },
+      {
+        "id": "item922",
+        "qty": 7
+      }
+    ]
+  },
+  {
+    "id": "back472",
+    "name": "Lovely Santa Bag",
+    "category": "Back Item",
+    "materials": [
+      {
+        "id": "item852",
+        "qty": 10
+      },
+      {
+        "id": "item853",
+        "qty": 10
+      },
+      {
+        "id": "item854",
+        "qty": 10
+      },
+      {
+        "id": "item855",
+        "qty": 10
+      },
+      {
+        "id": "item856",
+        "qty": 10
+      }
+    ]
+  },
+  {
+    "id": "back541",
+    "name": "Thanksgiving Candle",
+    "category": "Back Item",
+    "materials": [
+      {
+        "id": "item918",
+        "qty": 10
+      },
+      {
+        "id": "item919",
+        "qty": 10
+      },
+      {
+        "id": "item920",
+        "qty": 10
+      },
+      {
+        "id": "item921",
+        "qty": 10
+      },
+      {
+        "id": "item922",
+        "qty": 10
+      }
+    ]
+  },
+  {
+    "id": "hair615",
+    "name": "Lucky Turkey Hairstyle",
+    "category": "Hairstyle",
+    "materials": [
+      {
+        "id": "item918",
+        "qty": 5
+      },
+      {
+        "id": "item919",
+        "qty": 5
+      },
+      {
+        "id": "item920",
+        "qty": 5
+      },
+      {
+        "id": "item921",
+        "qty": 5
+      },
+      {
+        "id": "item922",
+        "qty": 5
+      }
+    ]
+  }
+]

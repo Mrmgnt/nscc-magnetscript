@@ -189,7 +189,7 @@
         <section id="charStatusPanel" class="panel char-status-panel hidden" aria-label="Status Karakter Lengkap">
           <div class="char-status-head">
             <div>
-              <span class="cerberus-eyebrow">PROFIL &amp; STATUS SHINOBI</span>
+              <span class="cerberus-eyebrow">PROFIL &amp; MANAJEMEN SHINOBI</span>
               <div class="char-status-title-row">
                 <h2 id="csName">Memuat karakter...</h2>
                 <span id="csTypeBadge" class="cerberus-badge waiting">-</span>
@@ -197,6 +197,12 @@
               <p id="csSubline" class="char-status-subline">Mengambil data karakter dari server...</p>
             </div>
             <button id="refreshCharStatusBtn" class="term-btn" type="button">Refresh</button>
+          </div>
+          <div class="config-tabs cs-tabs" id="charStatusTabs">
+            <button class="tab-btn active" data-tab="profile" type="button">Profil &amp; Pet</button>
+            <button class="tab-btn" data-tab="deck" type="button">Deck &amp; Skill</button>
+            <button class="tab-btn" data-tab="inventory" type="button">Inventory &amp; Jual</button>
+            <button class="tab-btn" data-tab="market" type="button">Materials Market</button>
           </div>
           <div id="charStatusBody" class="char-status-body"></div>
         </section>
@@ -346,6 +352,39 @@
       </div>
       <footer class="workspace-footer">Magnet Saga Dev · cc: MrMagnet 2026</footer>
     </main>
+  </div>
+
+  <!-- SELL ITEM CONFIRMATION MODAL -->
+  <div id="sellModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sellModalTitle">
+    <div class="modal-backdrop" id="closeSellModalBg"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="sellModalTitle">Konfirmasi Jual Item</h3>
+        <button id="closeSellModal" class="ghost-icon" type="button" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="sell-modal-body">
+        <p id="sellItemDesc" class="sell-item-desc"></p>
+        <label class="field">
+          <span>Jumlah yang ingin dijual</span>
+          <input id="sellQtyInput" type="number" min="1" value="1">
+        </label>
+        <div class="sell-quick-qty">
+          <button id="sellQtyOne" class="mini-btn" type="button">1</button>
+          <button id="sellQtyHalf" class="mini-btn" type="button">Setengah</button>
+          <button id="sellQtyMax" class="mini-btn" type="button">Semua</button>
+        </div>
+        <label id="sellProtectWrap" class="sell-protect-wrap hidden">
+          <input id="sellProtectCheck" type="checkbox">
+          <span>Saya yakin ingin menjual item penting ini</span>
+        </label>
+        <div class="sell-modal-actions">
+          <button id="cancelSellBtn" class="btn btn-ghost" type="button">Batal</button>
+          <button id="confirmSellBtn" class="btn btn-danger" type="button">Jual Sekarang</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- CHARACTER SWITCHER MODAL -->
