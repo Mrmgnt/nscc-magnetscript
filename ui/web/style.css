@@ -1942,6 +1942,63 @@ body.low-gfx-active .bg-backdrop { background: #070b12 !important; }
   letter-spacing: 0.05em;
   color: var(--accent-gold);
 }
+
+.player-lv-tag {
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+}
+
+.cerberus-art-wrap { position: relative; }
+
+.cerberus-dmg-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.dmg-balloon {
+  position: absolute;
+  top: 42%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.9);
+  border: 1px solid rgba(251, 146, 60, 0.85);
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.55);
+  white-space: nowrap;
+  z-index: 20;
+  animation: dmgBalloonFloat 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.dmg-balloon strong {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: #fef08a;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.dmg-balloon span {
+  font-size: 9.5px;
+  color: #fed7aa;
+}
+
+@keyframes dmgBalloonFloat {
+  0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+  18%  { opacity: 1; transform: translate(-50%, -8px) scale(1.08); }
+  75%  { opacity: 1; transform: translate(-50%, -44px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -64px) scale(0.92); }
+}
 .text-danger { color: #fca5a5 !important; }
 .text-ok { color: #86efac !important; }
 

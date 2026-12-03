@@ -1,0 +1,90 @@
+{
+  "type": "slider",
+  "start_x": 0,
+  "max_x": 330,
+  "track_w": 380,
+  "dom": {},
+  "details": {
+    "target": {
+      "x": 312,
+      "y": 0,
+      "score": 109.5330303030303,
+      "borderMismatch": 46.94,
+      "histScore": 0.835,
+      "candidates": [
+        {
+          "x": 74,
+          "score": 113.11106060606062,
+          "borderMismatch": 56.68,
+          "histScore": 0.752,
+          "boundary": 58777,
+          "pattern": 21.3124,
+          "checker": 0.3644
+        },
+        {
+          "x": 124,
+          "score": 205.39151515151514,
+          "borderMismatch": 99.81,
+          "histScore": 1.408,
+          "boundary": 44307,
+          "pattern": 1.3976,
+          "checker": 0.0088
+        },
+        {
+          "x": 174,
+          "score": 138.4922727272727,
+          "borderMismatch": 43.6,
+          "histScore": 1.265,
+          "boundary": 78951,
+          "pattern": 21.0808,
+          "checker": 0.5288
+        },
+        {
+          "x": 312,
+          "score": 109.5330303030303,
+          "borderMismatch": 46.94,
+          "histScore": 0.835,
+          "boundary": 68764,
+          "pattern": 38.3872,
+          "checker": 0.6928
+        }
+      ]
+    },
+    "images": {
+      "scaleX": 0.6926316110711349,
+      "scaleY": 0.6926042829241071,
+      "initialX": 0,
+      "initialY": 0,
+      "trackWidth": 266,
+      "background": {
+        "width": 380,
+        "height": 140
+      },
+      "piece": {
+        "width": 50,
+        "height": 140
+      }
+    },
+    "deltaX": 216.1010626541941,
+    "deltaY": 0,
+    "position": {
+      "x": 216.29995727539062,
+      "y": 0
+    }
+  },
+  "nscc": {
+    "schemaVersion": 1,
+    "artifactId": "1796291335343",
+    "artifactPrefix": "verify_rejected_1796291335343",
+    "artifacts": [
+      "verify_rejected_1796291335343.json",
+      "verify_rejected_1796291335343_background.png",
+      "verify_rejected_1796291335343_piece.png",
+      "verify_rejected_1796291335343_prompt.png"
+    ],
+    "status": "rejected",
+    "review": {
+      "state": "pending"
+    }
+  }
+}

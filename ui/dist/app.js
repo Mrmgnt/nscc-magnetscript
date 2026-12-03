@@ -107,6 +107,7 @@ function createDefaultCerberusState(preserveMeta = null) {
     updatedAt: null,
     heads: DEFAULT_CERBERUS_HEADS.map(h => ({ ...h })),
     players: [],
+    playerMaxHp: {},
     rank: preserveMeta ? preserveMeta.rank : null,
     score: preserveMeta ? preserveMeta.score : null,
     captchaLeft: preserveMeta ? preserveMeta.captchaLeft : null
@@ -244,6 +245,18 @@ function parseStructuredLine(text) {
     .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/, '')
     .replace(/^[-*•]+\s*/, '')
     .trim();
+
+  if (cleaned.startsWith('DMG_EVENT ')) {
+    try {
+      const ev = JSON.parse(cleaned.slice('DMG_EVENT '.length));
+      const dmgStr = formatHpNum(ev.totalDamage || 0);
+      return {
+        title: 'Damage Serangan',
+        detail: `${ev.attacker || 'Tim'} memakai ${ev.skill || 'Serangan'} → -${dmgStr} DMG ke Cerberus`,
+        pill: `-${dmgStr} DMG`
+      };
+    } catch (_) {}
+  }
 
   if (cleaned.startsWith('TEAM_STATE ')) {
     try {
@@ -1231,8 +1244,28 @@ function isCerberusVisible() {
   return Boolean((state.cerberus && state.cerberus.active) || isCoopSelected || isCoopRunning || hasMeta);
 }
 
+function spawnDamageBalloon(payload) {
+  const overlay = $('cerberusDmgOverlay');
+  if (!overlay || !payload || !(Number(payload.totalDamage) > 0)) return;
+  const el = document.createElement('div');
+  el.className = 'dmg-balloon';
+  const offset = Math.round((Math.random() - 0.5) * 38);
+  el.style.left = `calc(50% + ${offset}px)`;
+  el.innerHTML = `<strong>-${formatHpNum(payload.totalDamage)}</strong>${payload.skill ? `<span>${escapeHtml(payload.skill)}</span>` : ''}`;
+  overlay.appendChild(el);
+  setTimeout(() => el.remove(), 1400);
+}
+
 function parseCerberusLine(line, at) {
   let changed = false;
+
+  const dmgIdx = line.indexOf('DMG_EVENT ');
+  if (dmgIdx >= 0) {
+    try {
+      const payload = JSON.parse(line.slice(dmgIdx + 'DMG_EVENT '.length).trim());
+      spawnDamageBalloon(payload);
+    } catch (_) {}
+  }
 
   const captchaMatch = line.match(/(?:CAPTCHA_STATUS\s+)?fails_left=(\d+)/i);
   if (captchaMatch) {
@@ -1267,6 +1300,12 @@ function parseCerberusLine(line, at) {
     try {
       const payload = JSON.parse(line.slice(teamIdx + 'TEAM_STATE '.length).trim());
       if (Array.isArray(payload.players)) {
+        if (!state.cerberus.playerMaxHp) state.cerberus.playerMaxHp = {};
+        for (const p of payload.players) {
+          const curMax = Number(state.cerberus.playerMaxHp[p.id]) || 0;
+          const nextMax = Math.max(curMax, Number(p.maxHp) || 0, Number(p.hp) || 0);
+          if (nextMax > 0) state.cerberus.playerMaxHp[p.id] = nextMax;
+        }
         state.cerberus.players = payload.players;
         state.cerberus.active = true;
         state.cerberus.updatedAt = at || new Date().toISOString();
@@ -1389,14 +1428,15 @@ function renderCerberusMonitor() {
     teamGrid.innerHTML = players.map(p => {
       const hpKnown = p.hp != null && Number.isFinite(Number(p.hp));
       const hpVal = hpKnown ? Math.max(0, Number(p.hp)) : 0;
-      const maxVal = p.maxHp != null && Number(p.maxHp) > 0 ? Number(p.maxHp) : (hpKnown ? Math.max(1, hpVal) : 1);
+      const trackedMax = cerb.playerMaxHp && Number(cerb.playerMaxHp[p.id]);
+      const maxVal = Math.max(Number(p.maxHp) || 0, trackedMax || 0, hpVal, 1);
       const pct = hpKnown ? Math.max(0, Math.min(100, (hpVal / maxVal) * 100)) : 0;
       const dead = Boolean(p.dead || p.left || (hpKnown && hpVal <= 0));
-      const low = !dead && hpKnown && pct <= 30;
+      const low = !dead && hpKnown && pct <= 35;
       const buffs = Array.isArray(p.buffs) ? p.buffs.filter(Boolean) : [];
       const avatarSrc = p.isSelf ? '/player_self.png' : '/player_mate.png';
       const hpLabel = hpKnown
-        ? (p.maxHp ? `${formatHpNum(hpVal)} / ${formatHpNum(maxVal)}` : `${formatHpNum(hpVal)}`)
+        ? `${formatHpNum(hpVal)} / ${formatHpNum(maxVal)} (${pct.toFixed(0)}%)`
         : 'Menunggu data';
       return `
         <div class="cerberus-player-card ${p.isSelf ? 'self' : ''} ${dead ? 'dead' : ''} ${low ? 'low' : ''}">
@@ -1408,6 +1448,7 @@ function renderCerberusMonitor() {
             </div>
             <div class="player-name-row">
               <strong class="player-name" title="${escapeHtml(p.name || p.id)}">${escapeHtml(p.name || p.id)}</strong>
+              ${p.level != null ? `<span class="player-lv-tag">Lv.${escapeHtml(p.level)}</span>` : ''}
               ${p.isSelf ? '<span class="player-self-tag">ANDA</span>' : ''}
             </div>
           </div>

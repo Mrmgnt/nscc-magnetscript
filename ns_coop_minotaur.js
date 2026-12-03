@@ -11,6 +11,7 @@ const path = require('path');
 const c = require('./nsclient.js');
 const { PveSocket } = require('./lib/ns_pve_socket.js');
 const { PveBattle } = require('./lib/ns_pve_battle.js');
+const { resolveIdName } = require('./lib/ns_item_resolver.js');
 const { sendHermesReport, formatCerberusReport } = require('./lib/ns_hermes_notify.js');
 
 const USE_COLOR = Boolean(process && process.stdout && process.stdout.isTTY);
@@ -366,8 +367,11 @@ async function loginAccount(account, webData) {
     let skills = [];
     let equippedDeck = [];
     try {
-        const detail = await c.amf('CharacterDAO.getCharacterById', [session.sessionKey, row[0]]);
-        const data = detail && detail.body && detail.body.gk ? (detail.body.result || {}) : {};
+        const detail = typeof c.getCharacterByIdWithWait === 'function'
+            ? await c.getCharacterByIdWithWait(session, row[0], { maxWaitMs: 30000 })
+            : await c.amf('CharacterDAO.getCharacterById', [session.sessionKey, row[0]]);
+        const detailGk = (detail && detail.gk) || (detail && detail.body && detail.body.gk) || '';
+        const data = detailGk ? ((detail && (detail.result || (detail.body && detail.body.result))) || {}) : {};
         const rawSkills = data.character_skills || data.character_skill || [];
         const skillDetails = new Map(rawSkills.map(raw => {
             const id = String(raw && typeof raw === 'object' ? (raw.skill_id ?? raw.skillId ?? raw.id ?? raw.value) : raw);
@@ -376,9 +380,9 @@ async function loginAccount(account, webData) {
         }));
         let senjutsuList = Array.isArray(data.senjutsu) ? data.senjutsu : [];
         let playerPets = [];
-        if (detail && detail.body && detail.body.gk && typeof c.getExtraDataWithRetry === 'function') {
+        if (detailGk && typeof c.getExtraDataWithRetry === 'function') {
             try {
-                const exRes = await c.getExtraDataWithRetry(session.sessionKey, row[0], session.token, detail.body.gk, 3);
+                const exRes = await c.getExtraDataWithRetry(session.sessionKey, row[0], session.token, detailGk, 3);
                 if (exRes && exRes.ok && exRes.result) {
                     if (Array.isArray(exRes.result.senjutsu)) {
                         senjutsuList = exRes.result.senjutsu;
@@ -767,11 +771,43 @@ function traceBattleProgress(active, message, selfId, logFn) {
         active.lastBossHpText = bossHpText;
         logFn('BOSS_HP bossHP=[' + bossHpText + ']');
     }
+    if (!active.prevBossHpMap) active.prevBossHpMap = new Map();
+    const dmgTargets = [];
+    let totalDamage = 0;
+    for (const e of (status.enemies || [])) {
+        if (e.hp == null) continue;
+        const eid = String(e.id);
+        const prevHp = active.prevBossHpMap.get(eid);
+        if (prevHp != null && prevHp > e.hp) {
+            const dealt = Math.round(prevHp - e.hp);
+            if (dealt > 0) {
+                totalDamage += dealt;
+                dmgTargets.push({ id: eid, damage: dealt });
+            }
+        }
+        active.prevBossHpMap.set(eid, e.hp);
+    }
+    if (totalDamage > 0 && logFn) {
+        const actorNorm = normCharId(message && message.charId);
+        const actorObj = (status.players || []).find(p => normCharId(p.id) === actorNorm);
+        const attacker = (actorObj && actorObj.name) || (actorNorm ? ('Ninja ' + actorNorm) : 'Tim');
+        const ba = (message && message.battleAction) || {};
+        const rawSkill = ba.skillId ?? ba.SENSKILLID ?? ba.BLSKILLID ?? ba.skill_id ?? '';
+        let skillLabel = '';
+        if (rawSkill) {
+            const skId = String(rawSkill).startsWith('skill') ? String(rawSkill) : ('skill' + String(rawSkill));
+            skillLabel = resolveIdName(skId);
+        } else if (ba.action) {
+            skillLabel = String(ba.action).replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+        }
+        logFn('DMG_EVENT ' + JSON.stringify({ attacker, skill: skillLabel || 'Serangan', totalDamage, targets: dmgTargets }));
+    }
     if (Array.isArray(status.players) && status.players.length > 0 && logFn) {
         const teamPayload = {
             players: status.players.map(p => ({
                 id: String(p.id),
                 name: p.name || ('Ninja ' + p.id),
+                level: p.level ?? null,
                 hp: p.hp,
                 maxHp: p.maxHp,
                 dead: Boolean(p.dead),
@@ -1336,12 +1372,24 @@ async function runLive(args, account) {
             active.rosterConfirmed = true;
             active.players = players;
             if (active.battle && typeof active.battle.setPlayerNames === 'function') {
-                const nameMap = { [botId]: result.charName || account.username };
+                const nameMap = { [botId]: { name: result.charName || account.username, level: result.level } };
                 for (const p of players) {
                     const cid = normCharId(p.charId);
                     const fromMap = roomCharMap && roomCharMap.get(cid);
                     const pName = p.name || (fromMap && fromMap.name) || null;
-                    if (cid && pName) nameMap[cid] = pName;
+                    const pLv = p.level ?? (fromMap && fromMap.level) ?? null;
+                    if (cid && (pName || pLv != null)) nameMap[cid] = { name: pName, level: pLv };
+                    if (cid && cid !== botId && (!pName || pLv == null)) {
+                        c.amf('CharacterDAO.getCharacterProfileById', [result.session.sessionKey, cid, true])
+                            .then(resp => {
+                                const prof = (resp && resp.body && resp.body.result) || {};
+                                const fn = String(prof.character_name ?? prof.char_name ?? prof.name ?? '').trim() || null;
+                                const flv = Number(prof.character_level ?? prof.characterLevel ?? prof.level);
+                                if (active && active.battle && (fn || Number.isFinite(flv))) {
+                                    active.battle.setPlayerNames({ [cid]: { name: fn, level: Number.isFinite(flv) ? flv : null } });
+                                }
+                            }).catch(() => {});
+                    }
                 }
                 active.battle.setPlayerNames(nameMap);
             }
