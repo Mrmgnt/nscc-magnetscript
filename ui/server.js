@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const client = require('../nsclient.js');
+const { sanitizeUiLogText, resolveIdName } = require('../lib/ns_item_resolver.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(__dirname, 'dist');
@@ -24,68 +25,191 @@ const RATE_LIMIT_MAX = 5;
 const sessions = new Map();
 const rateLimits = new Map();
 
-const f = (name, label, value, type = 'number') => ({ name, label, value, type });
+const f = (name, label, value, type = 'number', extra = {}) => ({ name, label, value, type, ...extra });
+const sel = (name, label, value, options, extra = {}) => ({ name, label, value, type: 'select', options, ...extra });
 
-// [id, group, label, script, args, fields, mode, desc]
+const MULTI_STD_FIELDS = () => [
+  f('parallel', 'Akun paralel sekaligus', '2'),
+  f('delay', 'Jeda antar karakter (detik)', '4')
+];
+
+const MULTI_LOOP_FIELDS = (defaultLoop = '--loop') => [
+  sel('loopMode', 'Mode Auto-Loop 15 Menit', defaultLoop, [
+    { value: '--loop', label: 'Aktifkan Auto-Loop (standby saat energi/kuota habis)' },
+    { value: '--once', label: 'Sekali Jalan Saja (tanpa menunggu refill)' }
+  ]),
+  f('interval', 'Interval cek ulang (menit)', '15', 'number', {
+    showWhen: { field: 'loopMode', in: ['--loop'] },
+    prefix: '--interval'
+  }),
+  f('parallel', 'Akun paralel sekaligus', '2', 'number', { prefix: '--parallel' }),
+  f('delay', 'Jeda antar karakter (detik)', '4', 'number', { prefix: '--delay' })
+];
+
+const MULTI_ONCE_FIELDS = () => [
+  f('parallel', 'Akun paralel sekaligus', '2', 'number', { prefix: '--parallel' }),
+  f('delay', 'Jeda antar karakter (detik)', '4', 'number', { prefix: '--delay' })
+];
+
+// [id, group, label, script, args, fields, mode, desc, subgroup?]
 const rawActions = [
   ['play-web', 'Game Client', 'Main Ninja Saga (Web)', '', [], [], 'embed', 'Mainkan NinjaSaga.cc langsung di dalam web tanpa install file game di server, dengan Low Graphic Mode bawaan.'],
 
-  ['daily', 'Daily', 'Jatah harian murni', 'ns_daily.js', ['--pure'], [], 'once', 'Menjalankan seluruh rutinitas harian murni (claim, mission/battle harian standar) dalam satu kali jalan.'],
-  ['daily-hh', 'Daily', 'Daily + Hunting House', 'ns_daily.js', ['--pure', '--with-hh-battle'], [], 'once', 'Menjalankan jatah harian murni sekaligus menyelesaikan battle Hunting House.'],
-  ['daily-login', 'Daily', 'Klaim login harian', 'ns_daily_login.js', [], [], 'once', 'Mengklaim hadiah absensi login harian karakter aktif.'],
-  ['daily-level', 'Daily', 'Daily + leveling', 'ns_daily.js', ['--level', '$target'], [f('target', 'Target level', '100')], 'once', 'Menjalankan jatah harian lalu melanjutkan grinding leveling hingga target level tercapai.'],
-  ['train', 'Daily', 'TP & SS Training', 'ns_train.js', ['all', '5', '3'], [], 'once', 'Menjalankan latihan Talent Point (TP) dan Sage/Scroll (SS) otomatis.'],
+  ['daily', 'Daily', 'Jatah harian murni', 'ns_daily.js', ['--pure'], [], 'once', 'Menjalankan seluruh rutinitas harian murni (claim, mission/battle harian standar) dalam satu kali jalan.', 'Rutinitas Harian'],
+  ['daily-hh', 'Daily', 'Daily + Hunting House', 'ns_daily.js', ['--pure', '--with-hh-battle'], [], 'once', 'Menjalankan jatah harian murni sekaligus menyelesaikan battle Hunting House.', 'Rutinitas Harian'],
+  ['daily-login', 'Daily', 'Klaim login harian', 'ns_daily_login.js', [], [], 'once', 'Mengklaim hadiah absensi login harian karakter aktif.', 'Rutinitas Harian'],
+  ['daily-level', 'Daily', 'Daily + leveling', 'ns_daily.js', ['--level', '$target'], [f('target', 'Target level', '100')], 'once', 'Menjalankan jatah harian lalu melanjutkan grinding leveling hingga target level tercapai.', 'Rutinitas Harian'],
+  ['daily-thanksgiving', 'Daily', 'Daily + Thanksgiving 2026', 'ns_daily.js', ['--pure', '$tgMode'], [
+    sel('tgMode', 'Pilih mode Thanksgiving setelah Daily', '--with-thanksgiving-full', [
+      { value: '--with-thanksgiving-battle', label: 'Thanksgiving Battle saja' },
+      { value: '--with-thanksgiving-minigame', label: 'Thanksgiving Wolf Mini-game saja' },
+      { value: '--with-thanksgiving-full', label: 'Thanksgiving Full Event (Sekali Jalan)' },
+      { value: '--with-thanksgiving-full --loop-event', label: 'FULL AUTOMATE: Daily + Thanksgiving Loop 15 Menit' }
+    ])
+  ], 'once', 'Menjalankan jatah harian penuh lalu melanjutkan event Thanksgiving 2026 sesuai sub-pilihan.', 'Daily + Event'],
+  ['daily-christmas', 'Daily', 'Daily + Christmas 2026', 'ns_daily.js', ['--pure', '$xmasMode'], [
+    sel('xmasMode', 'Pilih mode Christmas setelah Daily', '--with-christmas-full', [
+      { value: '--with-christmas-full', label: 'Christmas Full Event (Sekali Jalan)' },
+      { value: '--with-christmas-full --loop-event', label: 'FULL AUTOMATE: Daily + Christmas Loop 15 Menit' }
+    ])
+  ], 'once', 'Menjalankan jatah harian penuh lalu melanjutkan event Christmas 2026 sesuai sub-pilihan.', 'Daily + Event'],
+  ['train', 'Daily', 'TP & SS Training', 'ns_train.js', ['all', '5', '3'], [], 'once', 'Menjalankan latihan Talent Point (TP) dan Sage/Scroll (SS) otomatis.', 'Rutinitas Harian'],
 
-  ['eudemon', 'Hunting', 'Eudemon Dragon', 'ns_hunt.js', ['eudemon', '10', '10.5'], [], 'once', 'Auto battle Eudemon Dragon dengan jeda aman bawaan.'],
-  ['hunt-house', 'Hunting', 'Hunting House penuh', 'ns_hunt.js', ['house', '10', '10.5'], [], 'once', 'Menyelesaikan seluruh kuota Hunting House harian secara otomatis.'],
-  ['hunt-claim', 'Hunting', 'Claim Hunting Passport', 'ns_hunt.js', ['claim'], [], 'once', 'Mengklaim reward Hunting Passport yang sudah siap diambil.'],
-  ['hunt-status', 'Hunting', 'Status Hunting', 'ns_hunt.js', ['status'], [], 'tool', 'Mengecek sisa kuota dan status Hunting House / Eudemon tanpa bertarung.'],
-  ['hunt-both', 'Hunting', 'Hunting House + Eudemon', 'ns_hunt.js', ['both', '10', '10.5'], [], 'once', 'Menjalankan Hunting House dan Eudemon Dragon secara berurutan.'],
+  ['eudemon', 'Hunting', 'Eudemon Dragon', 'ns_hunt.js', ['eudemon', '10', '10.5'], [], 'once', 'Auto battle Eudemon Dragon dengan jeda aman bawaan.', 'Eudemon Dragon'],
+  ['hunt-house', 'Hunting', 'Hunting House penuh', 'ns_hunt.js', ['house', '10', '10.5'], [], 'once', 'Menyelesaikan seluruh kuota Hunting House harian secara otomatis (Auto Claim + Battle Boss).', 'Hunting House'],
+  ['hunt-fight', 'Hunting', 'Hunting House (Battle Saja)', 'ns_hunt.js', ['fight', '10', '10.5'], [], 'once', 'Auto fight boss Hunting House menggunakan tiket yang sudah ada tanpa claim passport harian.', 'Hunting House'],
+  ['hunt-claim', 'Hunting', 'Claim Hunting Passport', 'ns_hunt.js', ['claim'], [], 'once', 'Mengklaim reward Hunting Passport yang sudah siap diambil.', 'Hunting House'],
+  ['hunt-daily', 'Hunting', 'Eudemon + Claim HH', 'ns_hunt.js', ['daily', '10', '10.5'], [], 'once', 'Paket harian: menjalankan Eudemon Dragon dan claim tiket Hunting House tanpa battle HH.', 'Gabungan & Status'],
+  ['hunt-status', 'Hunting', 'Status Hunting', 'ns_hunt.js', ['status'], [], 'tool', 'Mengecek sisa kuota dan status Hunting House / Eudemon tanpa bertarung.', 'Gabungan & Status'],
+  ['hunt-both', 'Hunting', 'Hunting House + Eudemon', 'ns_hunt.js', ['both', '10', '10.5'], [], 'once', 'Menjalankan Hunting House dan Eudemon Dragon secara berurutan.', 'Gabungan & Status'],
 
-  ['thank-status', 'Thanksgiving', 'Status event', 'ns_thanksgiving.js', ['status'], [], 'tool', 'Melihat progres, token, dan kuota event Thanksgiving karakter aktif.'],
-  ['thank-battle', 'Thanksgiving', 'Auto Battle', 'ns_thanksgiving.js', ['battle'], [], 'once', 'Menjalankan auto battle pada event Thanksgiving.'],
-  ['thank-minigame', 'Thanksgiving', 'Auto mini-game', 'ns_thanksgiving.js', ['minigame'], [], 'once', 'Menyelesaikan mini-game event Thanksgiving secara otomatis.'],
-  ['thank-full', 'Thanksgiving', 'Full event', 'ns_thanksgiving.js', ['full'], [], 'once', 'Menjalankan seluruh rangkaian event Thanksgiving (battle + mini-game + claim) satu siklus.'],
-  ['thank-loop', 'Thanksgiving', 'Loop full event', 'ns_thanksgiving.js', ['loop', 'full'], [], 'loop', 'Menjalankan event Thanksgiving secara berulang terus-menerus hingga dihentikan.'],
-  ['thank-lucky', 'Thanksgiving', 'Lucky Draw', 'ns_thanksgiving.js', ['lucky-draw'], [], 'once', 'Melakukan Lucky Draw menggunakan tiket/poin Thanksgiving yang tersedia.'],
+  ['thank-status', 'Thanksgiving', 'Status event', 'ns_thanksgiving.js', ['status'], [], 'tool', 'Melihat progres, token, dan kuota event Thanksgiving karakter aktif.', 'Lucky Draw & Status'],
+  ['thank-battle', 'Thanksgiving', 'Auto Battle', 'ns_thanksgiving.js', ['$runMode'], [
+    sel('runMode', 'Mode eksekusi', 'battle', [
+      { value: 'battle', label: 'Sekali Jalan (sampai Heart habis)' },
+      { value: 'loop battle', label: 'Auto-Loop 15 Menit (tunggu Heart refill)' }
+    ])
+  ], 'once', 'Menjalankan auto battle pada event Thanksgiving (sekali jalan atau auto-loop 15 menit).', 'Battle & Mini-game'],
+  ['thank-minigame', 'Thanksgiving', 'Auto mini-game', 'ns_thanksgiving.js', ['$runMode'], [
+    sel('runMode', 'Mode eksekusi', 'minigame', [
+      { value: 'minigame', label: 'Sekali Jalan (habiskan Ammo)' },
+      { value: 'loop minigame', label: 'Auto-Loop 15 Menit (tunggu Bullet refill)' }
+    ])
+  ], 'once', 'Menyelesaikan mini-game Wolf event Thanksgiving (sekali jalan atau auto-loop 15 menit).', 'Battle & Mini-game'],
+  ['thank-full', 'Thanksgiving', 'Full event', 'ns_thanksgiving.js', ['full'], [], 'once', 'Menjalankan seluruh rangkaian event Thanksgiving (battle + mini-game + claim) satu siklus.', 'Full Event & Loop'],
+  ['thank-loop', 'Thanksgiving', 'Loop full event', 'ns_thanksgiving.js', ['loop', 'full'], [], 'loop', 'Menjalankan event Thanksgiving secara berulang terus-menerus hingga dihentikan.', 'Full Event & Loop'],
+  ['thank-lucky', 'Thanksgiving', 'Lucky Draw', 'ns_thanksgiving.js', ['lucky-draw'], [], 'once', 'Melakukan Lucky Draw menggunakan tiket/poin Thanksgiving yang tersedia.', 'Lucky Draw & Status'],
 
-  ['christmas-status', 'Christmas', 'Status event', 'ns_christmas.js', ['status'], [], 'tool', 'Mengecek progres, kuota battle, mini-game, dan gacha event Christmas.'],
-  ['christmas-battle', 'Christmas', 'Battle priority', 'ns_christmas.js', ['battle'], [], 'once', 'Menjalankan battle Christmas sesuai prioritas tier optimal.'],
-  ['christmas-mystery', 'Christmas', 'Battle Mystery', 'ns_christmas.js', ['battle', '--tier', 'mystery'], [], 'once', 'Fokus menjalankan battle Christmas tier Mystery.'],
-  ['christmas-hard', 'Christmas', 'Battle Hard', 'ns_christmas.js', ['battle', '--tier', 'hard'], [], 'once', 'Fokus menjalankan battle Christmas tier Hard.'],
-  ['christmas-mini', 'Christmas', 'Auto mini-game', 'ns_christmas.js', ['minigame'], [], 'once', 'Menyelesaikan mini-game event Christmas secara otomatis.'],
-  ['christmas-gacha', 'Christmas', 'Auto gacha', 'ns_christmas.js', ['gacha'], [], 'once', 'Melakukan spin gacha event Christmas otomatis.'],
-  ['christmas-full', 'Christmas', 'Full Christmas', 'ns_christmas.js', ['full'], [], 'once', 'Menjalankan seluruh rangkaian event Christmas dalam satu siklus penuh.'],
-  ['christmas-loop', 'Christmas', 'Loop Christmas', 'ns_christmas.js', ['loop', 'full'], [], 'loop', 'Menjalankan full event Christmas berulang secara otomatis sampai dihentikan.'],
+  ['christmas-status', 'Christmas', 'Status event', 'ns_christmas.js', ['status'], [], 'tool', 'Mengecek progres, kuota battle, mini-game, dan gacha event Christmas.', 'Full Event & Status'],
+  ['christmas-battle', 'Christmas', 'Auto Battle Christmas', 'ns_christmas.js', ['$battleCmd'], [
+    sel('battleCmd', 'Pilih Mode & Tier Battle (Tanpa Normal)', 'battle', [
+      { value: 'battle', label: 'Auto Priority Full (Mystery > Hard) — Sekali Jalan' },
+      { value: 'battle --tier mystery', label: 'Mystery Only — Sekali Jalan' },
+      { value: 'battle --tier hard', label: 'Hard Only — Sekali Jalan' },
+      { value: 'loop battle', label: 'Auto-Loop 15 Menit: Auto Priority (Mystery > Hard)' },
+      { value: 'loop battle --tier hard', label: 'Auto-Loop 15 Menit: Hard Only' },
+      { value: 'status', label: 'Cek Status Event Christmas' }
+    ])
+  ], 'once', 'Menjalankan battle Christmas sesuai sub-pilihan tier (Auto Priority / Mystery / Hard) dan opsi Auto-Loop 15 menit.', 'Auto Battle'],
+  ['christmas-mystery', 'Christmas', 'Battle Mystery', 'ns_christmas.js', ['battle', '--tier', 'mystery'], [], 'once', 'Fokus menjalankan battle Christmas tier Mystery.', 'Auto Battle'],
+  ['christmas-hard', 'Christmas', 'Battle Hard', 'ns_christmas.js', ['battle', '--tier', 'hard'], [], 'once', 'Fokus menjalankan battle Christmas tier Hard.', 'Auto Battle'],
+  ['christmas-mini', 'Christmas', 'Auto mini-game', 'ns_christmas.js', ['minigame'], [], 'once', 'Menyelesaikan mini-game event Christmas secara otomatis.', 'Mini-game & Gacha'],
+  ['christmas-gacha', 'Christmas', 'Auto gacha', 'ns_christmas.js', ['gacha'], [], 'once', 'Melakukan spin gacha event Christmas otomatis.', 'Mini-game & Gacha'],
+  ['christmas-full', 'Christmas', 'Full Christmas', 'ns_christmas.js', ['full'], [], 'once', 'Menjalankan seluruh rangkaian event Christmas dalam satu siklus penuh.', 'Full Event & Status'],
+  ['christmas-loop', 'Christmas', 'Loop Christmas', 'ns_christmas.js', ['loop', 'full'], [], 'loop', 'Menjalankan full event Christmas berulang secara otomatis sampai dihentikan.', 'Full Event & Status'],
 
-  ['grade-all', 'Misi & Level', 'Grade S stage 1-4', 'ns_grade_s.js', ['1-4', '$delay'], [f('delay', 'Jeda battle (detik)', '11')], 'once', 'Menjalankan misi Grade S stage 1 sampai 4 dengan jeda antar battle yang dapat diatur.'],
-  ['grade-loop', 'Misi & Level', 'Grade S loop', 'ns_grade_s.js', ['loop', '$delay'], [f('delay', 'Jeda battle (detik)', '11')], 'loop', 'Mengulang farming Grade S terus-menerus dengan jeda battle kustom.'],
-  ['grade-history', 'Misi & Level', 'History Grade S', 'ns_grade_s.js', ['history', '30', '--all'], [], 'tool', 'Menampilkan riwayat 30 hasil run Grade S terakhir.'],
-  ['level', 'Misi & Level', 'Auto leveling + ujian', 'ns_level.js', ['$target', '$delay'], [f('target', 'Target level', '100'), f('delay', 'Jeda misi (detik)', '3')], 'once', 'Grinding EXP lewat misi sekaligus otomatis mengikuti ujian naik pangkat (Chunin/Jounin/dst).'],
-  ['mission-only', 'Misi & Level', 'Grinding misi saja', 'ns_level.js', ['$target', '$delay', '--only-mission', '--no-event'], [f('target', 'Target level', '100'), f('delay', 'Jeda misi (detik)', '3')], 'once', 'Grinding misi murni menuju target level tanpa ujian dan tanpa event.'],
-  ['missions', 'Misi & Level', 'Daftar misi', 'ns_mission.js', ['$grade'], [f('grade', 'Grade (kosong = semua)', '', 'text')], 'tool', 'Menampilkan daftar misi yang tersedia beserta filter Grade (C/B/A/S/E/D).'],
+  ['grade-all', 'Misi & Level', 'Grade S stage 1-4', 'ns_grade_s.js', ['1-4', '$delay'], [f('delay', 'Jeda battle (detik)', '11')], 'once', 'Menjalankan misi Grade S stage 1 sampai 4 dengan jeda antar battle yang dapat diatur.', 'Misi Grade S'],
+  ['grade-loop', 'Misi & Level', 'Grade S loop', 'ns_grade_s.js', ['loop', '$delay'], [f('delay', 'Jeda battle (detik)', '11')], 'loop', 'Mengulang farming Grade S terus-menerus dengan jeda battle kustom.', 'Misi Grade S'],
+  ['grade-stage', 'Misi & Level', 'Grade S pilih stage / spam', 'ns_grade_s.js', ['$runMode', '$stage', '$delay'], [
+    sel('runMode', 'Mode stage', '', [
+      { value: '', label: 'Misi Tertentu Saja (Sekali Habis Energi)' },
+      { value: 'spam', label: 'Spam Satu Misi Terus (Loop Manual Stop)' }
+    ]),
+    sel('stage', 'Pilih Stage Grade S', '1', [
+      { value: '1', label: 'Stage 1 (Min Lv 80 | XP 82.700 | -10 Energi)' },
+      { value: '2', label: 'Stage 2 (Min Lv 81 | XP 88.600 | -12 Energi)' },
+      { value: '3', label: 'Stage 3 (Min Lv 82 | XP 92.580 | -14 Energi)' },
+      { value: '4', label: 'Stage 4 (Min Lv 83 | XP 95.430 | -16 Energi)' },
+      { value: '5', label: 'Stage 5 Bonus (Min Lv 84 | XP 100.000 | -25 Energi)' }
+    ]),
+    f('delay', 'Jeda battle (detik)', '11')
+  ], 'once', 'Memilih stage Grade S tertentu (1-5) untuk sekali jalan atau spam berulang.', 'Misi Grade S'],
+  ['grade-history', 'Misi & Level', 'History Grade S', 'ns_grade_s.js', ['history', '30', '--all'], [], 'tool', 'Menampilkan riwayat 30 hasil run Grade S terakhir.', 'Misi Grade S'],
+  ['level', 'Misi & Level', 'Auto leveling + ujian', 'ns_level.js', ['$target', '$delay'], [f('target', 'Target level', '100'), f('delay', 'Jeda misi (detik)', '3')], 'once', 'Grinding EXP lewat misi sekaligus otomatis mengikuti ujian naik pangkat (Chunin/Jounin/dst).', 'Leveling & Daftar Misi'],
+  ['mission-only', 'Misi & Level', 'Grinding misi saja', 'ns_level.js', ['$target', '$delay', '--only-mission', '--no-event'], [f('target', 'Target level', '100'), f('delay', 'Jeda misi (detik)', '3')], 'once', 'Grinding misi murni menuju target level tanpa ujian dan tanpa event.', 'Leveling & Daftar Misi'],
+  ['missions', 'Misi & Level', 'Daftar misi', 'ns_mission.js', ['$grade'], [f('grade', 'Grade (kosong = semua)', '', 'text')], 'tool', 'Menampilkan daftar misi yang tersedia beserta filter Grade (C/B/A/S/E/D).', 'Leveling & Daftar Misi'],
 
-  ['state', 'Karakter', 'Status karakter', 'ns_state.js', [], [], 'tool', 'Menginspeksi profil lengkap karakter aktif: level, gold, token, stamina, dan status.'],
-  ['academy-loop', 'Karakter', 'Scheduler jutsu', 'ns_academy_jutsu.js', ['loop'], [], 'loop', 'Menjalankan penjadwalan otomatis belajar dan klaim jutsu di Academy.'],
-  ['academy-once', 'Karakter', 'Klaim & learn jutsu', 'ns_academy_jutsu.js', ['once'], [], 'once', 'Mengklaim jutsu yang selesai dipelajari dan memulai belajar jutsu berikutnya satu kali.'],
-  ['academy-status', 'Karakter', 'Status Academy', 'ns_academy_jutsu.js', ['status'], [], 'tool', 'Melihat status antrean belajar jutsu di Academy.'],
+  ['state', 'Karakter', 'Status karakter', 'ns_state.js', [], [], 'tool', 'Menginspeksi profil lengkap karakter aktif: level, gold, token, stamina, dan status.', 'Status Karakter'],
+  ['academy-loop', 'Karakter', 'Scheduler jutsu', 'ns_academy_jutsu.js', ['loop'], [], 'loop', 'Menjalankan penjadwalan otomatis belajar dan klaim jutsu di Academy.', 'Academy Jutsu (Non-Emblem)'],
+  ['academy-once', 'Karakter', 'Klaim & learn jutsu', 'ns_academy_jutsu.js', ['once'], [], 'once', 'Mengklaim jutsu yang selesai dipelajari dan memulai belajar jutsu berikutnya satu kali.', 'Academy Jutsu (Non-Emblem)'],
+  ['academy-status', 'Karakter', 'Status Academy', 'ns_academy_jutsu.js', ['status'], [], 'tool', 'Melihat status antrean belajar jutsu di Academy.', 'Academy Jutsu (Non-Emblem)'],
 
-  ['pvp', 'Tools', 'Auto Live PvP Duel', 'ns_pvp_duel.js', [], [], 'loop', 'Menjalankan duel PvP otomatis sesuai konfigurasi pada pvpduel.txt.'],
-  ['coop-join', 'Tools', 'Cerberus quickmatch', 'ns_coop_minotaur.js', ['--accounts', 'coop_accounts.txt'], [], 'loop', 'Mencari dan bergabung ke room Co-op Cerberus/Minotaur publik memakai coop_accounts.txt.'],
-  ['coop-host', 'Tools', 'Cerberus host room', 'ns_coop_minotaur.js', ['--host-room', '--headful', '--min-level', '80', '--accounts', 'coop_accounts.txt'], [], 'loop', 'Membuat room Co-op Cerberus (headful browser, min level 80) memakai coop_accounts.txt.'],
-  ['local-feed', 'Tools', 'Test Local Feed', 'ns_local_feed_test.js', [], [], 'tool', 'Menguji pengiriman local feed/gift pada environment lokal.'],
-  ['dummy-kari', 'Tools', 'Multi-farm Kari', 'ns_dummy_farmer.js', ['kari'], [], 'multi', 'Menjalankan farming Kari menggunakan daftar akun dummy.'],
-  ['dummy-single', 'Tools', 'Kari akun aktif', 'ns_dummy_farmer.js', ['single'], [], 'once', 'Menjalankan farming Kari khusus pada karakter yang sedang aktif.'],
-  ['dummy-claim', 'Tools', 'Claim mailbox Kari', 'ns_dummy_farmer.js', ['claim-inbox'], [], 'once', 'Mengklaim hadiah Kari dari mailbox akun aktif.'],
-  ['dummy-status', 'Tools', 'Status dummy', 'ns_dummy_farmer.js', ['status'], [], 'tool', 'Mengecek status akun-akun dummy farmer.'],
+  ['pvp', 'Tools', 'Auto Live PvP Duel', 'ns_pvp_duel.js', [], [], 'loop', 'Menjalankan duel PvP otomatis sesuai konfigurasi pada pvpduel.txt.', 'PvP & Co-op'],
+  ['coop-join', 'Tools', 'Cerberus quickmatch', 'ns_coop_minotaur.js', ['--accounts', 'coop_accounts.txt'], [], 'loop', 'Mencari dan bergabung ke room Co-op Cerberus/Minotaur publik memakai coop_accounts.txt.', 'PvP & Co-op'],
+  ['coop-host', 'Tools', 'Cerberus host room', 'ns_coop_minotaur.js', ['--host-room', '--headful', '--min-level', '80', '--accounts', 'coop_accounts.txt'], [], 'loop', 'Membuat room Co-op Cerberus (headful browser, min level 80) memakai coop_accounts.txt.', 'PvP & Co-op'],
+  ['local-feed', 'Tools', 'Test Local Feed', 'ns_local_feed_test.js', [], [], 'tool', 'Menguji pengiriman local feed/gift pada environment lokal.', 'PvP & Co-op'],
+  ['dummy-kari', 'Tools', 'Multi-farm Kari', 'ns_dummy_farmer.js', ['kari'], [], 'multi', 'Menjalankan farming Kari menggunakan daftar akun dummy.', 'Kari & Dummy Farmer'],
+  ['dummy-single', 'Tools', 'Kari akun aktif', 'ns_dummy_farmer.js', ['single'], [], 'once', 'Menjalankan farming Kari khusus pada karakter yang sedang aktif.', 'Kari & Dummy Farmer'],
+  ['dummy-claim', 'Tools', 'Claim mailbox Kari', 'ns_dummy_farmer.js', ['claim-inbox'], [], 'once', 'Mengklaim hadiah Kari dari mailbox akun aktif.', 'Kari & Dummy Farmer'],
+  ['dummy-status', 'Tools', 'Status dummy', 'ns_dummy_farmer.js', ['status'], [], 'tool', 'Mengecek status akun-akun dummy farmer.', 'Kari & Dummy Farmer'],
 
-  ['multi-daily', 'Multi Account', 'Multi daily full', 'ns_multi_manager.js', ['daily_pure', '--once'], [], 'multi', 'Menjalankan daily murni untuk seluruh akun di accounts.txt dalam satu putaran.'],
-  ['multi-christmas', 'Multi Account', 'Multi Christmas loop', 'ns_multi_manager.js', ['christmas_full_loop', '--loop'], [], 'multi', 'Menjalankan full event Christmas secara bergantian untuk semua akun di accounts.txt.'],
-  ['multi-event', 'Multi Account', 'Multi Thanksgiving loop', 'ns_multi_manager.js', ['thanksgiving_full', '--loop'], [], 'multi', 'Menjalankan full event Thanksgiving secara bergantian untuk semua akun di accounts.txt.']
+  // MULTI ACCOUNT — Lengkap sesuai Menu 11 (ns_multi_manager.js 1..23)
+  ['multi-daily', 'Multi Account', '1. Jatah Harian Full', 'ns_multi_manager.js', ['daily_pure', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Menjalankan daily murni (Absen+Calendar+Scratch+Token + TP/SS + Eudemon + Claim HH) untuk seluruh akun di accounts.txt.', 'Daily & Login'],
+  ['multi-daily-hh', 'Multi Account', '2. Daily + Battle Boss HH', 'ns_multi_manager.js', ['daily_hh', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Menjalankan Jatah Harian Full sekaligus Battle Boss Hunting House untuk seluruh akun.', 'Daily & Login'],
+  ['multi-daily-level', 'Multi Account', '3. Daily + Auto Level / Grade S', 'ns_multi_manager.js', ['daily_level', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Menjalankan Jatah Harian Lengkap lalu Auto Leveling / Grade S sesuai target level di accounts.txt.', 'Daily & Login'],
+  ['multi-daily-tg-battle', 'Multi Account', '4. Daily + Thanksgiving Battle', 'ns_multi_manager.js', ['daily_thanksgiving_battle', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan Jatah Harian Full + Thanksgiving Battle (tanpa battle HH) untuk seluruh akun.', 'Daily & Login'],
+  ['multi-daily-tg-full', 'Multi Account', '5. FULL AUTOMATE: Daily + TG Loop', 'ns_multi_manager.js', ['auto_all_event', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan Jatah Harian Full + Full Event Thanksgiving (Battle + Wolf Mini-game) dengan Auto-Loop 15 menit.', 'Daily & Login'],
+  ['multi-daily-christmas', 'Multi Account', '19. Daily Full + Christmas 2026', 'ns_multi_manager.js', ['daily_christmas_full_loop', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan Daily Full + Full Christmas Event 2026 (Mystery/Hard + Mini-game + Gacha) untuk seluruh akun.', 'Daily & Login'],
+  ['multi-daily-login', 'Multi Account', '15. Klaim Login Harian Saja', 'ns_multi_manager.js', ['daily_login', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Mengklaim Absen + Daily Calendar + Scratch Card + Token Harian saja untuk seluruh akun.', 'Daily & Login'],
+
+  ['multi-eudemon', 'Multi Account', '6. Eudemon Dragon Saja', 'ns_multi_manager.js', ['eudemon', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Menjalankan Eudemon Dragon (Auto 3x Emblem / 1x Free per Room) untuk seluruh akun.', 'Hunting & Training'],
+  ['multi-house', 'Multi Account', '7. Hunting House Saja', 'ns_multi_manager.js', ['house', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Auto Claim Daily Passport + Battle Boss Hunting House untuk seluruh akun.', 'Hunting & Training'],
+  ['multi-claim-hh', 'Multi Account', '8. Claim Daily HH Saja', 'ns_multi_manager.js', ['claim', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Claim Daily Hunting House Passport saja (tanpa battle) untuk seluruh akun.', 'Hunting & Training'],
+  ['multi-train', 'Multi Account', '9. Training TP & SS Saja', 'ns_multi_manager.js', ['train', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Menjalankan Training TP & SS otomatis untuk seluruh akun.', 'Hunting & Training'],
+
+  ['multi-tg-battle', 'Multi Account', '10. Thanksgiving Battle', 'ns_multi_manager.js', ['thanksgiving_battle', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Farming Battle Thanksgiving sampai Heart habis (dengan opsi Auto-Loop 15 menit) untuk seluruh akun.', 'Event Thanksgiving'],
+  ['multi-tg-minigame', 'Multi Account', '11. Thanksgiving Wolf Mini-game', 'ns_multi_manager.js', ['thanksgiving_minigame', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Farming Wolf Mini-game Thanksgiving sampai Bullet habis (dengan opsi Auto-Loop 15 menit) untuk seluruh akun.', 'Event Thanksgiving'],
+  ['multi-event', 'Multi Account', '12. Thanksgiving Full Loop', 'ns_multi_manager.js', ['thanksgiving_full', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan full event Thanksgiving (Battle + Wolf Mini-game) secara bergantian untuk semua akun.', 'Event Thanksgiving'],
+  ['multi-tg-lucky', 'Multi Account', '16. Thanksgiving Lucky Draw', 'ns_multi_manager.js', ['thanksgiving_lucky_draw', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Menghabiskan Lucky Gatcha Coin Thanksgiving untuk seluruh akun.', 'Event Thanksgiving'],
+
+  ['multi-christmas-battle', 'Multi Account', '20. Christmas Auto Battle', 'ns_multi_manager.js', ['$battleAction', '$loopMode', '$interval', '$parallel', '$delay'], [
+    sel('battleAction', 'Pilih Submenu Battle Christmas (Tanpa Normal)', 'christmas_battle', [
+      { value: 'christmas_battle', label: 'Auto Priority Full (Mystery > Hard)' },
+      { value: 'christmas_battle_mystery', label: 'Mystery Only' },
+      { value: 'christmas_battle_hard', label: 'Hard Only' },
+      { value: 'christmas_status', label: 'Cek Status Event Christmas' }
+    ]),
+    sel('loopMode', 'Mode Auto-Loop 15 Menit', '--loop', [
+      { value: '--loop', label: 'Aktifkan Auto-Loop (standby saat energi/kuota habis)' },
+      { value: '--once', label: 'Sekali Jalan Saja (tanpa menunggu refill)' }
+    ], { showWhen: { field: 'battleAction', in: ['christmas_battle', 'christmas_battle_mystery', 'christmas_battle_hard'] } }),
+    f('interval', 'Interval cek ulang (menit)', '15', 'number', {
+      showWhen: { field: 'loopMode', in: ['--loop'] },
+      prefix: '--interval'
+    }),
+    f('parallel', 'Akun paralel sekaligus', '2', 'number', { prefix: '--parallel' }),
+    f('delay', 'Jeda antar karakter (detik)', '4', 'number', { prefix: '--delay' })
+  ], 'multi', 'Menjalankan Auto Battle Christmas multi-akun dengan pilihan tier (Auto Priority / Mystery / Hard / Status).', 'Event Christmas'],
+  ['multi-christmas-mini', 'Multi Account', '21. Christmas Mini-game', 'ns_multi_manager.js', ['christmas_minigame', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan mini-game Christmas untuk seluruh akun dengan opsi Auto-Loop 15 menit.', 'Event Christmas'],
+  ['multi-christmas-gacha', 'Multi Account', '22. Christmas Auto Gacha', 'ns_multi_manager.js', ['christmas_gacha', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan Auto Gacha Christmas (Coin/Ticket Event saja) untuk seluruh akun.', 'Event Christmas'],
+  ['multi-christmas', 'Multi Account', '23. Full Christmas Loop', 'ns_multi_manager.js', ['christmas_full_loop', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan full event Christmas secara bergantian untuk semua akun di accounts.txt.', 'Event Christmas'],
+
+  ['multi-grades', 'Multi Account', '13. Misi Grade S Saja', 'ns_multi_manager.js', ['grades', '$loopMode', '$interval', '$parallel', '$delay'], MULTI_LOOP_FIELDS('--loop'), 'multi', 'Menjalankan Misi Grade S (Stage 1-4) untuk seluruh akun dengan opsi Auto-Loop 15 menit.', 'Misi, Academy & Leveling'],
+  ['multi-level', 'Multi Account', '14. Auto Grinding Level + Ujian', 'ns_multi_manager.js', ['level', '--once', '$parallel', '$delay'], MULTI_ONCE_FIELDS(), 'multi', 'Grinding level + ujian otomatis sesuai target level di accounts.txt untuk seluruh akun.', 'Misi, Academy & Leveling'],
+  ['multi-academy', 'Multi Account', '17. Auto Learn Jutsu Non-Emblem', 'ns_academy_jutsu.js', ['$academyMode'], [
+    sel('academyMode', 'Mode Scheduler Academy Multi-Akun', 'multi-loop', [
+      { value: 'multi-loop', label: 'Scheduler Presisi (tunggu timer selesai -> learn lagi)' },
+      { value: 'multi', label: 'Sekali Jalan (klaim selesai & mulai learn)' }
+    ])
+  ], 'multi', 'Auto Learn Jutsu Elemen Non-Emblem (Gold saja, tanpa token) untuk seluruh akun Non-Emblem di accounts.txt.', 'Misi, Academy & Leveling'],
+  ['multi-kari', 'Multi Account', '18. Multi-Farm Crystal & Heart Kari', 'ns_dummy_farmer.js', ['kari', '$targetUser', '$targetChar'], [
+    f('targetUser', 'Username Akun Utama Penerima (kosong = akun aktif)', '', 'text', { prefix: '--target' }),
+    f('targetChar', 'Target Karakter Penerima (Nama / Slot, kosong = aktif)', '', 'text', { prefix: '--char' })
+  ], 'multi', 'Multi-Farm Crystal of Kari & Heart of Kari dari seluruh akun di accounts.txt ke karakter penerima.', 'Misi, Academy & Leveling']
 ];
 
-const actions = rawActions.map(([id, group, label, script, args, fields = [], mode = 'once', desc = '']) => ({
-  id, group, label, script, args, fields, mode, desc
+const actions = rawActions.map(([id, group, label, script, args, fields = [], mode = 'once', desc = '', subgroup = '']) => ({
+  id, group, label, script, args, fields, mode, desc, subgroup
 }));
 const byId = new Map(actions.map(x => [x.id, x]));
 
@@ -251,7 +375,19 @@ const emit = (sess, event, data) => {
 };
 
 const log = (sess, stream, text) => {
-  const entry = { stream, text: String(text), at: new Date().toISOString() };
+  const cleanText = sanitizeUiLogText(String(text));
+  const capM = cleanText.match(/(?:CAPTCHA_STATUS\s+)?fails_left=(\d+)/i);
+  if (capM && Number.isFinite(Number(capM[1]))) {
+    sess.lastCaptchaLeft = Number(capM[1]);
+  }
+  const rankTagM = cleanText.match(/CERBERUS_RANK\s+rank=([^\s]+)\s+score=([^\s]+)/i);
+  if (rankTagM) {
+    const r = Number(rankTagM[1]);
+    const s = Number(rankTagM[2]);
+    if (Number.isFinite(r) && r > 0) sess.lastCerberusRank = r;
+    if (Number.isFinite(s)) sess.lastCerberusScore = s;
+  }
+  const entry = { stream, text: cleanText, at: new Date().toISOString() };
   sess.logBuffer.push(entry);
   if (sess.logBuffer.length > MAX_LOG_BUFFER) sess.logBuffer.splice(0, sess.logBuffer.length - MAX_LOG_BUFFER);
   emit(sess, 'log', entry);
@@ -264,7 +400,7 @@ const SCRIPT_CONFIG_MAP = {
 };
 
 function prepareRunConfig(action, args, env, configs = {}) {
-  const needed = SCRIPT_CONFIG_MAP[action.script];
+  const needed = action.mode === 'multi' ? 'accounts.txt' : SCRIPT_CONFIG_MAP[action.script];
   if (!needed) return { args, env, cleanup: () => {} };
   const raw = String((configs && configs[needed]) || '').trim();
   if (!raw) {
@@ -306,8 +442,43 @@ function getBody(req) {
   });
 }
 
-function argsFor(action, input) {
-  return action.args.map(x => x.startsWith('$') ? String(input[x.slice(1)] || '') : x).filter(Boolean);
+function isFieldVisible(field, input, action) {
+  if (!field || !field.showWhen) return true;
+  const targetField = (action.fields || []).find(f => f.name === field.showWhen.field);
+  if (targetField && !isFieldVisible(targetField, input, action)) return false;
+  const actual = input[field.showWhen.field] !== undefined
+    ? String(input[field.showWhen.field])
+    : String((targetField && targetField.value) ?? '');
+  return Array.isArray(field.showWhen.in) && field.showWhen.in.includes(actual);
+}
+
+function argsFor(action, input = {}) {
+  const fieldsByName = new Map((action.fields || []).map(f => [f.name, f]));
+  const out = [];
+  for (const token of (action.args || [])) {
+    if (!token.startsWith('$')) {
+      if (token) out.push(token);
+      continue;
+    }
+    const name = token.slice(1);
+    const field = fieldsByName.get(name);
+    if (field && !isFieldVisible(field, input, action)) continue;
+
+    const rawVal = input[name] !== undefined ? input[name] : (field ? field.value : '');
+    const val = String(rawVal ?? '').trim();
+    if (!val) continue;
+
+    if (field && field.prefix) {
+      out.push(field.prefix, val);
+    } else if (field && (field.type === 'select' || field.split === true)) {
+      for (const part of val.split(/\s+/)) {
+        if (part) out.push(part);
+      }
+    } else {
+      out.push(val);
+    }
+  }
+  return out;
 }
 
 function stopSessionJob(sess) {
@@ -386,6 +557,218 @@ async function api(req, res, url) {
   }
   if (req.method === 'GET' && url.pathname === '/api/run/current') {
     return reply(req, res, 200, sess.job && { id: sess.job.id, label: sess.job.label, startedAt: sess.job.startedAt }, cookieQueue);
+  }
+  if (req.method === 'GET' && url.pathname === '/api/character/status') {
+    if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
+    const forceRefresh = url.searchParams.get('refresh') === '1';
+    if (!forceRefresh && sess.charStatusCache && sess.charStatusCache.charId === String(sess.active.id)) {
+      return reply(req, res, 200, sess.charStatusCache.data, cookieQueue);
+    }
+    if (sess.job && sess.charStatusCache && sess.charStatusCache.charId === String(sess.active.id)) {
+      return reply(req, res, 200, sess.charStatusCache.data, cookieQueue);
+    }
+    try {
+      const login = await client.login(sess.user, sess.pass);
+      if (!login || !login.ok) {
+        return reply(req, res, 502, { error: (login && login.message) || 'Gagal login ke server.' }, cookieQueue);
+      }
+      const chRes = await client.getCharacterByIdWithWait(login, sess.active.id, { maxWaitMs: 30000 });
+      if (!chRes || !chRes.ok || !chRes.result) {
+        return reply(req, res, 502, { error: (chRes && chRes.error) || 'Gagal memuat data karakter.' }, cookieQueue);
+      }
+      const x = chRes.result;
+      let ex = {};
+      if (chRes.gk && typeof client.getExtraDataWithRetry === 'function') {
+        try {
+          const exRes = await client.getExtraDataWithRetry(login.sessionKey, sess.active.id, login.token, chRes.gk, 2);
+          if (exRes && exRes.ok && exRes.result) ex = exRes.result;
+        } catch (_) {}
+      }
+
+      const RANK_NAMES = {
+        0: 'Academy Student', 1: 'Genin', 2: 'Chunin', 3: 'Tensai Chunin',
+        4: 'Jounin', 5: 'Tensai Jounin', 6: 'Special Jounin',
+        7: 'Tensai Special Jounin', 8: 'Tutor / Sennin', 9: 'Senior Tutor'
+      };
+      const RANK_CAPS = { 1: 20, 2: 40, 3: 40, 4: 60, 5: 60, 6: 80, 7: 80, 8: 100, 9: 100 };
+
+      const level = Number(x.character_level) || Number(sess.active.level) || 1;
+      const rank = Number(x.character_rank || 1);
+      const rankName = RANK_NAMES[rank] || `Rank ${rank}`;
+      const rankCap = RANK_CAPS[rank] || 100;
+      let examStatus = 'Lulus semua ujian sesuai rank saat ini';
+      if (level >= 80 && rank < 8) examStatus = 'Perlu Ujian Sennin / Tutor (Lv 80 Cap)';
+      else if (level >= 60 && rank < 6) examStatus = 'Perlu Ujian Special Jounin (Lv 60 Cap)';
+      else if (level >= 40 && rank < 4) examStatus = 'Perlu Ujian Jounin (Lv 40 Cap)';
+      else if (level >= 20 && rank < 2) examStatus = 'Perlu Ujian Chunin (Lv 20 Cap)';
+
+      const parseContainer = val => {
+        const map = {};
+        if (Array.isArray(val)) {
+          val.forEach(entry => {
+            const k = String(entry || '').trim();
+            if (k) map[k] = (map[k] || 0) + 1;
+          });
+          return map;
+        }
+        String(val || '').split(',').forEach(p => {
+          const [k, v] = p.trim().split(':');
+          if (k) map[k] = (map[k] || 0) + (v !== undefined ? (Number(v) || 0) : 1);
+        });
+        return map;
+      };
+      const itemsMap = parseContainer(x.character_item);
+      const essenceMap = parseContainer(x.character_ninja_essence);
+      const matMap = parseContainer(x.character_material);
+      const curMap = parseContainer(x.character_common_currency);
+      const getCnt = id => {
+        const s = String(id).replace(/^item/i, '');
+        return (itemsMap['item' + s] || itemsMap[s] || 0) +
+          (essenceMap['item' + s] || essenceMap[s] || 0) +
+          (matMap['item' + s] || matMap[s] || 0) +
+          (curMap['item' + s] || curMap[s] || 0);
+      };
+
+      const pets = Array.isArray(ex.player_pet) ? ex.player_pet : [];
+      const activePetObj = pets.find(p => p && (p.equipped === true || p.equipped === 1 || p.equipped === '1'));
+
+      const equippedSkills = (Array.isArray(x.character_equipped_skills) ? x.character_equipped_skills : [])
+        .map(id => resolveIdName('skill' + String(id).replace(/^skill/i, '')))
+        .filter(Boolean);
+
+      let pveEnergy = null;
+      let pveRank = null;
+      let pveScore = null;
+      try {
+        const pveRes = await client.amf('SystemData.getPvEServerInit', [login.sessionKey, 'en']);
+        if (pveRes && pveRes.body && Number.isFinite(Number(pveRes.body.character_energy))) {
+          pveEnergy = Number(pveRes.body.character_energy);
+        }
+        const rankRes = await client.amf('PVEService.getRankingList', [login.sessionKey]);
+        const rd = rankRes && rankRes.body && rankRes.body.latest_ranking_data;
+        if (rd && typeof rd === 'object') {
+          if (Number(rd.player_own_ranking) > 0) pveRank = Number(rd.player_own_ranking);
+          if (Number.isFinite(Number(rd.player_score))) pveScore = Number(rd.player_score);
+        }
+      } catch (_) {}
+
+      const prefixId = (prefix, raw) => {
+        if (raw == null || raw === '') return '-';
+        const clean = String(raw).split('_')[0].trim();
+        if (!clean || clean === '0') return '-';
+        return resolveIdName(clean.toLowerCase().startsWith(prefix) ? clean : `${prefix}${clean}`);
+      };
+
+      const baseHp = Number(x.character_hp) || (60 + level * 40 + (Number(x.character_earth) || 0) * 10);
+      const baseCp = Number(x.character_cp) || (60 + level * 40 + (Number(x.character_water) || 0) * 10);
+
+      const data = {
+        name: x.character_name || sess.active.name,
+        level,
+        rankName,
+        rankCap,
+        gender: Number(x.character_gender) === 0 ? 'Pria' : 'Wanita',
+        accountType: Boolean(login.isEmblem || Number(login.accountType) === 2) ? 'Emblem User' : 'Free User',
+        examStatus,
+        hp: baseHp,
+        maxHp: Number(x.character_max_hp) || baseHp,
+        cp: baseCp,
+        maxCp: Number(x.character_max_cp) || baseCp,
+        gold: Number(x.character_gold) || 0,
+        tokens: Number(login.tokens !== undefined ? login.tokens : (login.raw && login.raw.result && login.raw.result[2]) || 0),
+        xp: Number(x.character_xp) || 0,
+        pveEnergy,
+        pveRank,
+        pveScore,
+        stats: {
+          taijutsu: Number(x.character_taijutsu) || 0,
+          genjutsu: Number(x.character_genjutsu) || 0,
+          summon: Number(x.character_summon) || 0,
+          control: Number(x.character_control) || 0
+        },
+        elements: {
+          fire: Number(x.character_fire) || 0,
+          water: Number(x.character_water) || 0,
+          wind: Number(x.character_wind) || 0,
+          lightning: Number(x.character_lightning) || 0,
+          earth: Number(x.character_earth) || 0
+        },
+        gear: {
+          weapon: prefixId('wpn', x.character_equipped_weapon),
+          bodySet: prefixId('set', x.character_equipped_body_set),
+          backItem: prefixId('back', x.character_equipped_back_item),
+          accessory: prefixId('acc', x.character_equipped_accessory),
+          hair: prefixId('hair', x.character_hair),
+          activePet: activePetObj ? (activePetObj.name || 'Pet Aktif') : 'Tidak ada'
+        },
+        equippedSkills,
+        items: {
+          huntingPassport: getCnt('509'),
+          ramen: getCnt('899'),
+          advRamen: getCnt('900'),
+          ganFire: getCnt('901'),
+          ganSteel: getCnt('902'),
+          crystalKari: getCnt('635') || getCnt('1026'),
+          heartKari: getCnt('634') || getCnt('1027')
+        },
+        updatedAt: new Date().toISOString()
+      };
+      sess.charStatusCache = { charId: String(sess.active.id), data };
+      return reply(req, res, 200, data, cookieQueue);
+    } catch (err) {
+      return reply(req, res, 500, { error: err.message || 'Gagal memuat status karakter.' }, cookieQueue);
+    }
+  }
+  if (req.method === 'GET' && url.pathname === '/api/cerberus/status') {
+    if (!sess.active) return reply(req, res, 401, { error: 'Login dan pilih karakter dahulu.' }, cookieQueue);
+    const out = {
+      rank: sess.lastCerberusRank != null ? sess.lastCerberusRank : null,
+      score: sess.lastCerberusScore != null ? sess.lastCerberusScore : null,
+      captchaLeft: sess.lastCaptchaLeft != null ? sess.lastCaptchaLeft : null
+    };
+    try {
+      for (const fname of ['coop_report.json', 'cerberus_host_report.json']) {
+        const fpath = path.join(ROOT, fname);
+        if (!fs.existsSync(fpath)) continue;
+        const rep = JSON.parse(fs.readFileSync(fpath, 'utf8'));
+        if (out.captchaLeft == null && rep && rep.captchaLeft != null && Number.isFinite(Number(rep.captchaLeft))) {
+          out.captchaLeft = Number(rep.captchaLeft);
+        }
+        if (out.rank == null && rep && rep.rankEnd != null && Number.isFinite(Number(rep.rankEnd))) out.rank = Number(rep.rankEnd);
+        if (out.score == null && rep && rep.totalScoreEnd != null && Number.isFinite(Number(rep.totalScoreEnd))) out.score = Number(rep.totalScoreEnd);
+        if (Array.isArray(rep && rep.matches) && rep.matches.length > 0) {
+          for (let i = rep.matches.length - 1; i >= 0; i--) {
+            const m = rep.matches[i];
+            if (out.rank == null && m && m.rankAfter != null && Number.isFinite(Number(m.rankAfter))) out.rank = Number(m.rankAfter);
+            if (out.score == null && m && m.totalScoreAfter != null && Number.isFinite(Number(m.totalScoreAfter))) out.score = Number(m.totalScoreAfter);
+            if (out.rank != null && out.score != null) break;
+          }
+        }
+      }
+    } catch (_) {}
+    if (!sess.job) {
+      try {
+        const login = await client.login(sess.user, sess.pass);
+        if (login && login.ok) {
+          await client.getCharacterByIdWithWait(login, sess.active.id, { maxWaitMs: 25000 });
+          const rankRes = await client.amf('PVEService.getRankingList', [login.sessionKey]);
+          const data = rankRes && rankRes.body && rankRes.body.latest_ranking_data;
+          if (data && typeof data === 'object') {
+            const r = Number(data.player_own_ranking);
+            const s = Number(data.player_score);
+            if (Number.isFinite(r) && r > 0) {
+              out.rank = r;
+              sess.lastCerberusRank = r;
+            }
+            if (Number.isFinite(s)) {
+              out.score = s;
+              sess.lastCerberusScore = s;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return reply(req, res, 200, out, cookieQueue);
   }
   if (req.method === 'GET' && url.pathname === '/api/events') {
     if (IS_VERCEL) {

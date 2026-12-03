@@ -32,7 +32,7 @@ const path = require('path');
 const c = require('./nsclient.js');
 
 const SKILLS_FILE = path.join(__dirname, 'lib', 'academy_skills.json');
-const ACCOUNTS_FILE = path.join(__dirname, 'accounts.txt');
+const ACCOUNTS_FILE = process.env.NS_ACCOUNTS_FILE || path.join(__dirname, 'accounts.txt');
 const ELEMENTS = ['wind', 'fire', 'lightning', 'earth', 'water'];
 const ELEMENT_LABELS = {
     wind: 'Wind (Angin)',
@@ -501,7 +501,7 @@ async function runAcademyStepForCharacter(user, pass, slotOrId, options = {}) {
         const body = (trainRes && trainRes.body) || {};
         if (trainRes.fault || Number(body.status) !== 1 || Number(body.result) < 0) {
             const errMsg = String(body.error || body.message || JSON.stringify(body));
-            line(`  └─ [PERINGATAN] Gagal memulai learn ${skill.name} (${skill.id}): ${errMsg}`);
+            line(`  └─ [PERINGATAN] Gagal memulai learn ${skill.name}: ${errMsg}`);
             return {
                 ok: false,
                 error: errMsg,
@@ -522,7 +522,7 @@ async function runAcademyStepForCharacter(user, pass, slotOrId, options = {}) {
         if (trainSeconds === 0) {
             ctx.ownedSkills.add(skill.id);
             learnedInstant.push({ id: skill.id, name: skill.name, type: skill.type, level: skill.level, gold: skill.gold });
-            line(`  ├─ [LEARN INSTAN] ${skill.name} (${skill.id} | ${skill.type.toUpperCase()} Lv.${skill.level}) — -${skill.gold.toLocaleString('id-ID')} Gold`);
+            line(`  ├─ [LEARN INSTAN] ${skill.name} (${skill.type.toUpperCase()} Lv.${skill.level}) — -${skill.gold.toLocaleString('id-ID')} Gold`);
             await sleep(450);
             continue;
         }
@@ -530,7 +530,7 @@ async function runAcademyStepForCharacter(user, pass, slotOrId, options = {}) {
         startedTimed = { id: skill.id, name: skill.name, type: skill.type, level: skill.level, gold: skill.gold, remainSec: trainSeconds };
         activeTraining = { id: skill.id, name: skill.name, type: skill.type, level: skill.level, remainSec: trainSeconds };
         const remainAfter = Math.max(0, qInfo.totalRemainingAtLevel - 1);
-        line(`  ├─ [MULAI LEARN] ${skill.name} (${skill.id} | ${skill.type.toUpperCase()} Lv.${skill.level}) — -${skill.gold.toLocaleString('id-ID')} Gold`);
+        line(`  ├─ [MULAI LEARN] ${skill.name} (${skill.type.toUpperCase()} Lv.${skill.level}) — -${skill.gold.toLocaleString('id-ID')} Gold`);
         line(`  └─ [Ringkasan Jutsu] Durasi Latihan: ${formatDuration(trainSeconds)} | Sisa Antrean Lv.<=${ctx.level}: ${remainAfter} jutsu`);
         return {
             ok: true,

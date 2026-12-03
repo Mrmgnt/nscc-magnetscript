@@ -478,5 +478,15 @@
     "charName": "GOJO SATORU",
     "mode": "full",
     "summary": "Battle: 0x | Mini-game: 0x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-03T03:06:38.954Z",
+    "endedAt": "2026-12-03T03:06:53.466Z",
+    "user": "Mrmgnt",
+    "charId": "00084542",
+    "charName": "Uchiha Razq",
+    "mode": "full",
+    "summary": "Battle: 1x | Mini-game: 1x | Gacha: 0x"
   }
 ]

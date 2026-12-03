@@ -77,6 +77,8 @@ assert.equal(chooseMinotaurTurn(skills, ['head', 'left'], 1).skill.skillId, 'ski
 assert.equal(chooseMinotaurTurn([{ id: '345', skillId: 'skill345' }], ['head', 'left'], 1).targetId, 'left');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 76 }).action, 'retry_room');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 4 }).action, 'retry_room');
+assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 3 }).action, 'stop');
+assert.equal(captchaRetryDecision({ ok: true, failsLeft: 3 }).action, 'stop');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'verification_rejected', failsLeft: 0 }).action, 'stop');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'challenge_unknown' }).reason, 'challenge_unknown');
 assert.equal(captchaRetryDecision({ ok: false, reason: 'challenge_unknown' }).action, 'reload_captcha');

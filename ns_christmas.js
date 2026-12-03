@@ -338,22 +338,22 @@ function isBattleLoseResponse(body) {
     return /\b(lose|lost|defeat|kalah|mission fail)\b/i.test(msg);
 }
 
+const { resolveIdName } = require('./lib/ns_item_resolver.js');
+
 function parseRewardItemEntry(rawEntry, names = {}) {
     const raw = String(rawEntry || '').trim();
     if (!raw) return null;
     if (/^(xp|gold|petxp)_?\d+$/i.test(raw)) return null;
 
-    const m = raw.match(/^(item|skill|wpn|back|set|hair|pet)_?(\d+)(?:_(\d+))?$/i);
-    if (!m) return { id: raw, qty: 1, label: names[raw] || raw };
+    const m = raw.match(/^(item|skill|wpn|back|set|hair|pet|acc)_?(\d+)(?:_(\d+))?$/i);
+    if (!m) return { id: raw, qty: 1, label: names[raw] || resolveIdName(raw, names) || raw };
     const prefix = m[1].toLowerCase();
     const num = m[2];
     const normId = `${prefix}${num}`;
     const underId = `${prefix}_${num}`;
     const qty = m[3] ? Math.max(1, Number(m[3]) || 1) : 1;
-    const baseName = names[normId] || names[underId];
-    const label = baseName
-        ? (qty > 1 ? `${baseName} x${qty} (${normId})` : `${baseName} (${normId})`)
-        : (qty > 1 ? `${normId} x${qty}` : normId);
+    const baseName = names[normId] || names[underId] || resolveIdName(normId, names);
+    const label = qty > 1 ? `${baseName} x${qty}` : baseName;
     return { id: normId, qty, label };
 }
 

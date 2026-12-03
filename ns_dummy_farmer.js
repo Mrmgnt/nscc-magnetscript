@@ -40,7 +40,7 @@ const https = require('https');
 const c = require('./nsclient.js');
 
 const DUMMY_TXT = path.join(__dirname, 'dummy_accounts.txt');
-const ACCOUNTS_TXT = path.join(__dirname, 'accounts.txt');
+const ACCOUNTS_TXT = process.env.NS_ACCOUNTS_FILE || path.join(__dirname, 'accounts.txt');
 const DUMMY_JSON = path.join(__dirname, 'dummy_accounts.json');
 
 const ITEM_HEART_OF_KARI = '634';

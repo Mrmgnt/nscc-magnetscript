@@ -375,11 +375,17 @@ async function loginAccount(account, webData) {
             return [id, { id, name, action: 'skill' }];
         }));
         let senjutsuList = Array.isArray(data.senjutsu) ? data.senjutsu : [];
+        let playerPets = [];
         if (detail && detail.body && detail.body.gk && typeof c.getExtraDataWithRetry === 'function') {
             try {
                 const exRes = await c.getExtraDataWithRetry(session.sessionKey, row[0], session.token, detail.body.gk, 3);
-                if (exRes && exRes.ok && exRes.result && Array.isArray(exRes.result.senjutsu)) {
-                    senjutsuList = exRes.result.senjutsu;
+                if (exRes && exRes.ok && exRes.result) {
+                    if (Array.isArray(exRes.result.senjutsu)) {
+                        senjutsuList = exRes.result.senjutsu;
+                    }
+                    if (Array.isArray(exRes.result.player_pet)) {
+                        playerPets = exRes.result.player_pet;
+                    }
                 }
             } catch (_) {}
         }
@@ -424,11 +430,37 @@ async function loginAccount(account, webData) {
         skills = [...new Set(ordered)].map((id, index) => toEntry(id, 1000 - index));
         // Default in-game deck (same source as PvP arena script); Cerberus host mode ranks it per role.
         equippedDeck = [...new Set(equipped)].map(id => toEntry(id, undefined));
+        return {
+            ok: true, session, charId: String(row[0]), charName: row[1], level: Number(row[2]) || null,
+            isEmblem: Boolean(session.isEmblem || Number(session.accountType) === 2), skills, equipped: equippedDeck, pets: playerPets,
+        };
     } catch (_) {}
     return {
         ok: true, session, charId: String(row[0]), charName: row[1], level: Number(row[2]) || null,
-        isEmblem: Boolean(session.isEmblem || Number(session.accountType) === 2), skills, equipped: equippedDeck,
+        isEmblem: Boolean(session.isEmblem || Number(session.accountType) === 2), skills, equipped: equippedDeck, pets: [],
     };
+}
+
+async function deactivateEquippedPet(session, pets, logFn) {
+    const equipped = (Array.isArray(pets) ? pets : []).filter(p => p && (p.equipped === true || p.equipped === 1 || p.equipped === '1'));
+    if (!equipped.length) return { deactivated: 0 };
+    let deactivated = 0;
+    for (const pet of equipped) {
+        const petLabel = pet.name || 'Pet';
+        try {
+            const res = await c.amf('CharacterDAO.deactivatePet', [session.sessionKey, pet.id]);
+            const body = (res && res.body) || {};
+            if (!res.fault && (Number(body.status) === 1 || body.result === true || body.result === 1)) {
+                deactivated++;
+                if (logFn) logFn('  OK PET DINONAKTIFKAN: ' + petLabel);
+            } else {
+                if (logFn) logFn('  WARN gagal nonaktifkan pet ' + petLabel + ': ' + (body.error || body.message || JSON.stringify(body)));
+            }
+        } catch (err) {
+            if (logFn) logFn('  WARN gagal nonaktifkan pet ' + petLabel + ': ' + (err.message || err));
+        }
+    }
+    return { deactivated };
 }
 
 async function readPveInit(session) {
@@ -497,12 +529,18 @@ function normalizePlayer(raw) {
     if (typeof raw === 'string' || typeof raw === 'number') return { charId: String(raw), isEmblem: null };
     if (!raw || typeof raw !== 'object') return null;
     const charId = raw.character_id ?? raw.characterId ?? raw.char_id ?? raw.charId ?? raw.id;
+    const name = String(raw.character_name ?? raw.char_name ?? raw.charName ?? raw.name ?? '').trim() || null;
     const emblemValue = raw.isEmblem ?? raw.is_emblem ?? raw.emblem ?? raw.accountType ?? raw.account_type ?? raw.userType ?? raw.user_type;
     const hasEmblem = emblemValue !== undefined && emblemValue !== null;
     if (charId == null || !hasEmblem) return null;
     const levelValue = raw.character_level ?? raw.characterLevel ?? raw.level ?? raw.lv;
     const level = Number(levelValue);
-    return { charId: String(charId), isEmblem: boolEmblem(emblemValue) || Number(emblemValue) === 2, level: Number.isFinite(level) ? level : null };
+    return {
+        charId: String(charId),
+        ...(name ? { name } : {}),
+        isEmblem: boolEmblem(emblemValue) || Number(emblemValue) === 2,
+        level: Number.isFinite(level) ? level : null,
+    };
 }
 function boolFlag(value) {
     if (value === true) return true;
@@ -527,10 +565,12 @@ function buildCharSummaryMap(data) {
         const cid = raw.char_id ?? raw.charId ?? raw.character_id ?? raw.characterId ?? raw.id;
         if (cid == null) continue;
         const key = normCharId(cid);
+        const name = String(raw.char_name ?? raw.character_name ?? raw.charName ?? raw.name ?? '').trim() || null;
         const lv = Number(raw.char_level ?? raw.character_level ?? raw.characterLevel ?? raw.level ?? raw.lv);
         const emb = raw.isEmblem ?? raw.is_emblem ?? raw.emblem ?? raw.accountType ?? raw.account_type;
         map.set(key, {
             charId: key,
+            name,
             level: Number.isFinite(lv) ? lv : null,
             isEmblem: emb == null ? null : (boolEmblem(emb) || Number(emb) === 2),
         });
@@ -726,6 +766,25 @@ function traceBattleProgress(active, message, selfId, logFn) {
     } else if (bossHpText && bossHpText !== active.lastBossHpText && logFn) {
         active.lastBossHpText = bossHpText;
         logFn('BOSS_HP bossHP=[' + bossHpText + ']');
+    }
+    if (Array.isArray(status.players) && status.players.length > 0 && logFn) {
+        const teamPayload = {
+            players: status.players.map(p => ({
+                id: String(p.id),
+                name: p.name || ('Ninja ' + p.id),
+                hp: p.hp,
+                maxHp: p.maxHp,
+                dead: Boolean(p.dead),
+                left: Boolean(p.left),
+                isSelf: Boolean(p.isSelf),
+                buffs: Array.isArray(p.buffs) ? p.buffs : [],
+            })),
+        };
+        const teamJson = JSON.stringify(teamPayload);
+        if (teamJson !== active.lastTeamStateJson) {
+            active.lastTeamStateJson = teamJson;
+            logFn('TEAM_STATE ' + teamJson);
+        }
     }
     return status;
 }
@@ -1033,10 +1092,10 @@ function chooseQuickmatchTurn(charName, skills, enemyIds, turn, opts = {}) {
     return skill ? { skill, targetId: head, label: 'ranked' } : { skill: null, targetId: head, label: 'weapon' };
 }
 function captchaRetryDecision(outcome) {
-    if (outcome && outcome.ok) return { action: 'verified' };
     const rawFailsLeft = outcome && outcome.failsLeft;
     const failsLeft = rawFailsLeft != null && rawFailsLeft !== '' ? Number(rawFailsLeft) : NaN;
-    if (Number.isFinite(failsLeft) && failsLeft <= 0) return { action: 'stop', failsLeft };
+    if (Number.isFinite(failsLeft) && failsLeft <= 3) return { action: 'stop', failsLeft };
+    if (outcome && outcome.ok) return { action: 'verified', failsLeft: Number.isFinite(failsLeft) ? failsLeft : null };
     const reason = String(outcome && outcome.reason || 'captcha_failed');
     const unknownFailsLeft = !Number.isFinite(failsLeft);
     if (reason === 'challenge_unknown' || reason === 'verify_lost' || reason === 'solver_failed' || reason.startsWith('grid_') || (reason === 'verification_rejected' && unknownFailsLeft)) {
@@ -1106,6 +1165,7 @@ async function runLive(args, account) {
         await solverSession.releaseIfStb();
         if (!result.ok) throw new Error('Login gagal: ' + result.error);
         meta.charName = result.charName || account.username;
+        await deactivateEquippedPet(result.session, result.pets, line);
         const pve = await readPveInit(result.session);
         const quest = pve && findQuestId(pve.questList, args.boss, args.level);
         if (!pve || !quest || !pve.pvpServer || !pve.pvpServer[0]) throw new Error('PvE boss Extreme tidak tersedia.');
@@ -1118,6 +1178,9 @@ async function runLive(args, account) {
         divider('AKUN & DECK');
         line('  QUICKMATCH ' + result.charName + ' Lv' + result.level + ' ID=' + botId + ' energy=' + pve.energy + ' skills=' + result.skills.map(s => s.id + (s.action === 'senjutsu' ? '(senjutsu)' : '')).join(','));
         if (initialRankText) line('  OK RANKING AWAL ' + initialRankText);
+        if (latestRanking && (latestRanking.rank != null || latestRanking.score != null)) {
+            line('  CERBERUS_RANK rank=' + (latestRanking.rank ?? '-') + ' score=' + (latestRanking.score ?? '-'));
+        }
         const joinCost = Number(quest.energy[1]);
         if (!(joinCost > 0)) throw new Error('Biaya energy join tidak valid.');
         socket = await connectPve({ server: pve.pvpServer[0], sessionKey: result.session.sessionKey, charId: botId, handoffToken: pve.handoffToken, handoffNonce: pve.handoffNonce, ver: pve.ver });
@@ -1209,8 +1272,14 @@ async function runLive(args, account) {
                 let reloadJoin = false;
                 solverSession.ensure().then(() => solver.solve('pve')).then(async outcome => {
                     const decision = captchaRetryDecision(outcome);
+                    if (decision.failsLeft != null) {
+                        report.captchaLeft = decision.failsLeft;
+                        saveReport();
+                        line('  CAPTCHA_STATUS fails_left=' + decision.failsLeft);
+                    }
                     if (decision.action === 'stop') {
-                        fatal = new Error('CAPTCHA ditolak server. fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Selesaikan manual sebelum lanjut.');
+                        fatal = new Error('CAPTCHA fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + ' (<= 3). Cerberus dihentikan demi keamanan akun! Selesaikan manual sebelum lanjut.');
+                        resetActive('captcha_fails_left_critical');
                         return;
                     }
                     if (decision.action === 'reload_captcha') {
@@ -1266,6 +1335,16 @@ async function runLive(args, account) {
             }
             active.rosterConfirmed = true;
             active.players = players;
+            if (active.battle && typeof active.battle.setPlayerNames === 'function') {
+                const nameMap = { [botId]: result.charName || account.username };
+                for (const p of players) {
+                    const cid = normCharId(p.charId);
+                    const fromMap = roomCharMap && roomCharMap.get(cid);
+                    const pName = p.name || (fromMap && fromMap.name) || null;
+                    if (cid && pName) nameMap[cid] = pName;
+                }
+                active.battle.setPlayerNames(nameMap);
+            }
             active.master = findRoomMaster(data, raw, players);
             if (active.master && active.master.level == null) {
                 const rosterActive = active;
@@ -1606,7 +1685,12 @@ async function runLive(args, account) {
                     line('  #' + summary.match + ' WIN ' + String(args.boss).toUpperCase() + ' (' + summary.outcome + (summary.selfDied ? '; carry tim, char sempat HP=0' : '') + ')');
                     const updatedRanking = await readPveRanking(result.session);
                     const rankText = updateRankingMeta(meta, updatedRanking, latestRanking, matchScore);
-                    if (updatedRanking) { summary.totalScoreAfter = updatedRanking.score; summary.rankAfter = updatedRanking.rank; latestRanking = updatedRanking; }
+                    if (updatedRanking) {
+                        summary.totalScoreAfter = updatedRanking.score;
+                        summary.rankAfter = updatedRanking.rank;
+                        latestRanking = updatedRanking;
+                        line('  #' + summary.match + ' CERBERUS_RANK rank=' + (updatedRanking.rank ?? '-') + ' score=' + (updatedRanking.score ?? '-'));
+                    }
                     if (rankText) line('  #' + summary.match + ' OK ' + rankText);
                 }
                 else if (summary.outcome === 'battle_lose') line('  #' + summary.match + ' LOSE ' + String(args.boss).toUpperCase());
@@ -1788,6 +1872,9 @@ async function runHostRoom(args, account) {
         say('  HOST ' + result.charName + ' Lv' + result.level + ' energy=' + pve.energy + ' biaya_room=' + hostCost + ' quest=' + quest.quest);
         say('  DECK ' + describeDeck(result.equipped));
         if (initialRankText) say('  OK RANKING AWAL ' + initialRankText);
+        if (latestRanking && (latestRanking.rank != null || latestRanking.score != null)) {
+            say('  CERBERUS_RANK rank=' + (latestRanking.rank ?? '-') + ' score=' + (latestRanking.score ?? '-'));
+        }
         if (!hasRequiredEnergy(pve.energy, hostCost)) pve = await waitForEnergyRefill(result.session, hostCost, say, { initialPve: pve });
         socket = await connectPve({ server: pve.pvpServer[0], sessionKey: result.session.sessionKey, charId: hostId, handoffToken: pve.handoffToken, handoffNonce: pve.handoffNonce, ver: pve.ver });
         let active = null;
@@ -1880,8 +1967,14 @@ async function runHostRoom(args, account) {
                 say('  CAPTCHA verifikasi create room...');
                 solverSession.ensure().then(() => solver.solve('pve')).then(async outcome => {
                     const decision = captchaRetryDecision(outcome);
+                    if (decision.failsLeft != null) {
+                        report.captchaLeft = decision.failsLeft;
+                        saveReport();
+                        say('  CAPTCHA_STATUS fails_left=' + decision.failsLeft);
+                    }
                     if (decision.action === 'stop') {
-                        fatal = new Error('CAPTCHA ditolak server. fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + '. Selesaikan manual sebelum lanjut.');
+                        fatal = new Error('CAPTCHA fails_left=' + (decision.failsLeft == null ? 'unknown' : decision.failsLeft) + ' (<= 3). Cerberus dihentikan demi keamanan akun! Selesaikan manual sebelum lanjut.');
+                        finish('captcha_fails_left_critical');
                         return;
                     }
                     if (decision.action === 'reload_captcha') {
@@ -2116,7 +2209,12 @@ async function runHostRoom(args, account) {
                     say('  #' + battleNo + ' WIN CERBERUS' + (summary.selfDied ? ' (carry tim, char sempat HP=0)' : ''));
                     const updatedRanking = await readPveRanking(result.session);
                     const rankText = updateRankingMeta(meta, updatedRanking, latestRanking, matchScore);
-                    if (updatedRanking) { summary.totalScoreAfter = updatedRanking.score; summary.rankAfter = updatedRanking.rank; latestRanking = updatedRanking; }
+                    if (updatedRanking) {
+                        summary.totalScoreAfter = updatedRanking.score;
+                        summary.rankAfter = updatedRanking.rank;
+                        latestRanking = updatedRanking;
+                        say('  #' + battleNo + ' CERBERUS_RANK rank=' + (updatedRanking.rank ?? '-') + ' score=' + (updatedRanking.score ?? '-'));
+                    }
                     if (rankText) say('  #' + battleNo + ' OK ' + rankText);
                 }
                 else if (active.outcome === 'lose') say('  #' + battleNo + ' LOSE CERBERUS');

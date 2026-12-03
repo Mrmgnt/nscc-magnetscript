@@ -100,12 +100,16 @@ const DEFAULT_CERBERUS_HEADS = [
   { id: '5332', label: 'Kepala #3', hp: 83620, maxHp: 83620 }
 ];
 
-function createDefaultCerberusState() {
+function createDefaultCerberusState(preserveMeta = null) {
   return {
     active: false,
     hasLiveData: false,
     updatedAt: null,
-    heads: DEFAULT_CERBERUS_HEADS.map(h => ({ ...h }))
+    heads: DEFAULT_CERBERUS_HEADS.map(h => ({ ...h })),
+    players: [],
+    rank: preserveMeta ? preserveMeta.rank : null,
+    score: preserveMeta ? preserveMeta.score : null,
+    captchaLeft: preserveMeta ? preserveMeta.captchaLeft : null
   };
 }
 
@@ -127,9 +131,13 @@ const state = {
   autoScroll: true,
   expandedTerm: false,
   sseConnected: false,
-  collapsedGroups: new Set(),
+  expandedGroups: new Set(),
+  expandedSubgroups: new Set(),
   configEditor: { file: 'accounts.txt', rows: [], loserAction: 'pass' },
-  cerberus: createDefaultCerberusState()
+  cerberus: createDefaultCerberusState(),
+  charStatus: null,
+  charStatusLoading: false,
+  charStatusError: ''
 };
 
 const ICON_PATHS = {
@@ -225,6 +233,19 @@ function parseStructuredLine(text) {
     .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/, '')
     .replace(/^[-*•]+\s*/, '')
     .trim();
+
+  if (cleaned.startsWith('TEAM_STATE ')) {
+    try {
+      const parsed = JSON.parse(cleaned.slice('TEAM_STATE '.length));
+      const summary = (parsed.players || []).map(p => {
+        const hpStr = p.hp != null ? `${formatHpNum(p.hp)}${p.maxHp ? '/' + formatHpNum(p.maxHp) : ''}` : '?';
+        const buffsStr = Array.isArray(p.buffs) && p.buffs.length ? ` [${p.buffs.join(', ')}]` : '';
+        return `${p.name || p.id}: ${hpStr}${buffsStr}`;
+      }).join(' | ');
+      return { title: 'Team HP & Buff', detail: summary || 'Update tim', pill: `${(parsed.players || []).length} Player` };
+    } catch (_) {}
+  }
+
   let title = '';
   let detail = cleaned;
   let pill = '';
@@ -295,12 +316,25 @@ function renderAuthOrApp() {
   renderActivity();
 }
 
+function renderNavItemHtml(a) {
+  return `
+    <button type="button" class="nav-item ${a.mode === 'embed' ? 'featured' : ''} ${state.selected?.id === a.id ? 'selected' : ''}" data-id="${escapeHtml(a.id)}">
+      <span class="nav-item-left">
+        ${iconForAction(a)}
+        <span>${escapeHtml(a.label)}</span>
+      </span>
+      <i class="mode-dot ${escapeHtml(a.mode || 'once')}" title="${escapeHtml(a.mode || 'once')}"></i>
+    </button>
+  `;
+}
+
 function renderSidebar() {
   const q = state.search.trim().toLowerCase();
   const filtered = q
     ? state.actions.filter(a =>
         a.label.toLowerCase().includes(q) ||
         a.group.toLowerCase().includes(q) ||
+        (a.subgroup || '').toLowerCase().includes(q) ||
         (a.desc || '').toLowerCase().includes(q)
       )
     : state.actions;
@@ -314,7 +348,35 @@ function renderSidebar() {
 
   nav.innerHTML = groups.map(group => {
     const items = filtered.filter(a => a.group === group);
-    const isCollapsed = !q && state.collapsedGroups.has(group);
+    const isCollapsed = !q && !state.expandedGroups.has(group);
+    const hasSubgroups = items.some(a => a.subgroup);
+
+    let itemsHtml = '';
+    if (hasSubgroups) {
+      const subNames = [...new Set(items.map(a => a.subgroup || 'Lainnya'))];
+      itemsHtml = subNames.map(sub => {
+        const subKey = `${group}::${sub}`;
+        const subItems = items.filter(a => (a.subgroup || 'Lainnya') === sub);
+        const subCollapsed = !q && !state.expandedSubgroups.has(subKey);
+        return `
+          <div class="nav-subgroup ${subCollapsed ? 'collapsed' : ''}" data-subgroup="${escapeHtml(subKey)}">
+            <button type="button" class="nav-subgroup-head" data-subgroup="${escapeHtml(subKey)}" aria-expanded="${!subCollapsed}">
+              <span class="nav-group-title">
+                <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+                <span>${escapeHtml(sub)}</span>
+              </span>
+              <span class="count">${subItems.length}</span>
+            </button>
+            <div class="nav-subgroup-items">
+              ${subItems.map(renderNavItemHtml).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    } else {
+      itemsHtml = items.map(renderNavItemHtml).join('');
+    }
+
     return `
       <section class="nav-group ${isCollapsed ? 'collapsed' : ''}" data-group="${escapeHtml(group)}">
         <button type="button" class="nav-group-head" data-group="${escapeHtml(group)}" aria-expanded="${!isCollapsed}">
@@ -325,15 +387,7 @@ function renderSidebar() {
           <span class="count">${items.length}</span>
         </button>
         <div class="nav-group-items">
-          ${items.map(a => `
-            <button type="button" class="nav-item ${a.mode === 'embed' ? 'featured' : ''} ${state.selected?.id === a.id ? 'selected' : ''}" data-id="${escapeHtml(a.id)}">
-              <span class="nav-item-left">
-                ${iconForAction(a)}
-                <span>${escapeHtml(a.label)}</span>
-              </span>
-              <i class="mode-dot ${escapeHtml(a.mode || 'once')}" title="${escapeHtml(a.mode || 'once')}"></i>
-            </button>
-          `).join('')}
+          ${itemsHtml}
         </div>
       </section>
     `;
@@ -342,8 +396,17 @@ function renderSidebar() {
   nav.querySelectorAll('.nav-group-head').forEach(btn => {
     btn.onclick = () => {
       const grp = btn.dataset.group;
-      if (state.collapsedGroups.has(grp)) state.collapsedGroups.delete(grp);
-      else state.collapsedGroups.add(grp);
+      if (state.expandedGroups.has(grp)) state.expandedGroups.delete(grp);
+      else state.expandedGroups.add(grp);
+      renderSidebar();
+    };
+  });
+
+  nav.querySelectorAll('.nav-subgroup-head').forEach(btn => {
+    btn.onclick = () => {
+      const subKey = btn.dataset.subgroup;
+      if (state.expandedSubgroups.has(subKey)) state.expandedSubgroups.delete(subKey);
+      else state.expandedSubgroups.add(subKey);
       renderSidebar();
     };
   });
@@ -358,11 +421,129 @@ function renderSidebar() {
   });
 }
 
+async function loadCerberusStatus() {
+  if (!state.session || !state.session.active) return;
+  try {
+    const info = await call('/api/cerberus/status');
+    if (info.rank != null) state.cerberus.rank = info.rank;
+    if (info.score != null) state.cerberus.score = info.score;
+    if (info.captchaLeft != null) state.cerberus.captchaLeft = info.captchaLeft;
+    renderCerberusMonitor();
+  renderCharacterStatus();
+  } catch (_) {}
+}
+
+async function loadCharacterStatus(force = false) {
+  if (!state.session || !state.session.active) return;
+  state.charStatusLoading = true;
+  state.charStatusError = '';
+  renderCharacterStatus();
+  try {
+    const data = await call(`/api/character/status${force ? '?refresh=1' : ''}`);
+    state.charStatus = data;
+  } catch (err) {
+    state.charStatusError = err.message || 'Gagal memuat status karakter.';
+  } finally {
+    state.charStatusLoading = false;
+    renderCharacterStatus();
+  }
+}
+
+function renderCharacterStatus() {
+  const panel = $('charStatusPanel');
+  if (!panel) return;
+  const visible = Boolean(state.selected && state.selected.id === 'state' && state.session && state.session.active);
+  panel.classList.toggle('hidden', !visible);
+  if (!visible) return;
+
+  const body = $('charStatusBody');
+  const d = state.charStatus;
+  if (state.charStatusLoading && !d) {
+    $('csName').textContent = state.session.active.name || 'Memuat...';
+    $('csTypeBadge').className = 'cerberus-badge waiting';
+    $('csTypeBadge').textContent = 'MEMUAT...';
+    $('csSubline').textContent = 'Mengambil status lengkap karakter dari server...';
+    body.innerHTML = '<div class="char-status-loading">Sedang memuat data karakter...</div>';
+    return;
+  }
+  if (state.charStatusError && !d) {
+    $('csName').textContent = state.session.active.name || 'Karakter';
+    $('csTypeBadge').className = 'cerberus-badge defeated';
+    $('csTypeBadge').textContent = 'GAGAL';
+    $('csSubline').textContent = state.charStatusError;
+    body.innerHTML = '';
+    return;
+  }
+  if (!d) return;
+
+  $('csName').textContent = `${d.name} · Lv. ${d.level}`;
+  $('csTypeBadge').className = `cerberus-badge ${d.accountType === 'Emblem User' ? 'live' : 'waiting'}`;
+  $('csTypeBadge').textContent = d.accountType;
+  $('csSubline').textContent = `${d.rankName} (Cap Lv.${d.rankCap}) · ${d.gender} · ${d.examStatus}`;
+
+  const fmt = n => (n != null && Number.isFinite(Number(n)) ? Number(n).toLocaleString('id-ID') : '-');
+  body.innerHTML = `
+    <div class="cs-grid-metrics">
+      <div class="cs-stat"><span>HP / CP Dasar</span><strong>${fmt(d.hp)} / ${fmt(d.cp)}</strong></div>
+      <div class="cs-stat"><span>Gold</span><strong>${fmt(d.gold)}</strong></div>
+      <div class="cs-stat"><span>Tokens</span><strong>${fmt(d.tokens)}</strong></div>
+      <div class="cs-stat"><span>Total XP</span><strong>${fmt(d.xp)}</strong></div>
+      <div class="cs-stat"><span>PvE Energy</span><strong>${d.pveEnergy != null ? fmt(d.pveEnergy) : '-'}</strong></div>
+      <div class="cs-stat"><span>Cerberus Rank / Score</span><strong>${d.pveRank != null ? '#' + fmt(d.pveRank) : '-'} / ${d.pveScore != null ? fmt(d.pveScore) : '-'}</strong></div>
+    </div>
+    <div class="cs-two-col">
+      <div class="cs-box">
+        <h4>Atribut &amp; Elemen</h4>
+        <div class="cs-kv-list">
+          <div><span>Fire / Water / Wind</span><b>${fmt(d.elements?.fire)} / ${fmt(d.elements?.water)} / ${fmt(d.elements?.wind)}</b></div>
+          <div><span>Lightning / Earth</span><b>${fmt(d.elements?.lightning)} / ${fmt(d.elements?.earth)}</b></div>
+          <div><span>Taijutsu / Genjutsu</span><b>${fmt(d.stats?.taijutsu)} / ${fmt(d.stats?.genjutsu)}</b></div>
+          <div><span>Summon / Control</span><b>${fmt(d.stats?.summon)} / ${fmt(d.stats?.control)}</b></div>
+        </div>
+      </div>
+      <div class="cs-box">
+        <h4>Perlengkapan &amp; Pet</h4>
+        <div class="cs-kv-list">
+          <div><span>Weapon</span><b>${escapeHtml(d.gear?.weapon || '-')}</b></div>
+          <div><span>Clothing Set</span><b>${escapeHtml(d.gear?.bodySet || '-')}</b></div>
+          <div><span>Back Item</span><b>${escapeHtml(d.gear?.backItem || '-')}</b></div>
+          <div><span>Accessory</span><b>${escapeHtml(d.gear?.accessory || '-')}</b></div>
+          <div><span>Hairstyle</span><b>${escapeHtml(d.gear?.hair || '-')}</b></div>
+          <div><span>Pet Aktif</span><b>${escapeHtml(d.gear?.activePet || 'Tidak ada')}</b></div>
+        </div>
+      </div>
+      <div class="cs-box">
+        <h4>Inventori Penting</h4>
+        <div class="cs-kv-list">
+          <div><span>Hunting Passport</span><b>${fmt(d.items?.huntingPassport)} tiket</b></div>
+          <div><span>Ramen (+10) / Adv. Ramen</span><b>${fmt(d.items?.ramen)} / ${fmt(d.items?.advRamen)}</b></div>
+          <div><span>Gan Fire God / Steel</span><b>${fmt(d.items?.ganFire)} / ${fmt(d.items?.ganSteel)}</b></div>
+          <div><span>Crystal / Heart of Kari</span><b>${fmt(d.items?.crystalKari)} / ${fmt(d.items?.heartKari)}</b></div>
+        </div>
+      </div>
+      <div class="cs-box">
+        <h4>Skill Terpasang (${(d.equippedSkills || []).length})</h4>
+        <div class="cs-skill-tags">
+          ${(d.equippedSkills && d.equippedSkills.length)
+            ? d.equippedSkills.map(sk => `<span class="cs-skill-pill">${escapeHtml(sk)}</span>`).join('')
+            : '<span class="player-buff-empty">Belum ada skill terpasang</span>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function selectAction(action) {
   state.selected = action;
   state.input = Object.fromEntries((action.fields || []).map(f => [f.name, f.value ?? '']));
   renderSidebar();
   renderWorkspace();
+  if (action && (action.id === 'coop-join' || action.id === 'coop-host')) {
+    loadCerberusStatus();
+  }
+  if (action && action.id === 'state') {
+    loadCharacterStatus();
+  }
 }
 
 function renderProfile() {
@@ -439,6 +620,59 @@ function renderCharButtons(container, onPick) {
   });
 }
 
+function isFieldVisibleClient(field, action) {
+  if (!field || !field.showWhen) return true;
+  const parent = (action.fields || []).find(f => f.name === field.showWhen.field);
+  if (parent && !isFieldVisibleClient(parent, action)) return false;
+  const val = state.input[field.showWhen.field] !== undefined
+    ? String(state.input[field.showWhen.field])
+    : String((parent && parent.value) ?? '');
+  return Array.isArray(field.showWhen.in) && field.showWhen.in.includes(val);
+}
+
+function renderActionFields(action) {
+  const fieldsEl = $('fields');
+  if (!action) {
+    fieldsEl.innerHTML = '';
+    return;
+  }
+  const visibleFields = (action.fields || []).filter(f => isFieldVisibleClient(f, action));
+  fieldsEl.innerHTML = visibleFields.map(f => {
+    const val = state.input[f.name] ?? f.value ?? '';
+    if (f.type === 'select' && Array.isArray(f.options)) {
+      return `
+        <label class="field field-select">
+          <span>${escapeHtml(f.label)}</span>
+          <select data-field="${escapeHtml(f.name)}">
+            ${f.options.map(opt => `
+              <option value="${escapeHtml(opt.value)}" ${String(val) === String(opt.value) ? 'selected' : ''}>${escapeHtml(opt.label)}</option>
+            `).join('')}
+          </select>
+        </label>
+      `;
+    }
+    return `
+      <label class="field">
+        <span>${escapeHtml(f.label)}</span>
+        <input data-field="${escapeHtml(f.name)}" type="${escapeHtml(f.type || 'text')}" value="${escapeHtml(val)}">
+      </label>
+    `;
+  }).join('');
+
+  fieldsEl.querySelectorAll('input').forEach(inp => {
+    inp.oninput = () => {
+      state.input[inp.dataset.field] = inp.value;
+    };
+  });
+
+  fieldsEl.querySelectorAll('select').forEach(sel => {
+    sel.onchange = () => {
+      state.input[sel.dataset.field] = sel.value;
+      renderActionFields(action);
+    };
+  });
+}
+
 function renderWorkspace() {
   const action = state.selected;
   $('breadcrumbGroup').textContent = action ? action.group : 'NINJA SAGA BOT';
@@ -463,23 +697,11 @@ function renderWorkspace() {
   }
 
   renderCerberusMonitor();
+  renderCharacterStatus();
 
   if (action) {
     $('description').textContent = action.desc || `${action.group} · jalankan perintah lewat panel kontrol.`;
-
-    const fieldsEl = $('fields');
-    fieldsEl.innerHTML = (action.fields || []).map(f => `
-      <label class="field">
-        <span>${escapeHtml(f.label)}</span>
-        <input data-field="${escapeHtml(f.name)}" type="${escapeHtml(f.type || 'text')}" value="${escapeHtml(state.input[f.name] ?? '')}">
-      </label>
-    `).join('');
-
-    fieldsEl.querySelectorAll('input').forEach(inp => {
-      inp.oninput = () => {
-        state.input[inp.dataset.field] = inp.value;
-      };
-    });
+    renderActionFields(action);
   }
 
   $('run').disabled = Boolean(state.job);
@@ -549,21 +771,66 @@ function formatHpNum(n) {
 }
 
 function isCerberusVisible() {
-  return Boolean(state.cerberus && state.cerberus.active);
+  const isCoopSelected = state.selected && (state.selected.id === 'coop-join' || state.selected.id === 'coop-host');
+  const isCoopRunning = state.job && (state.job.id === 'coop-join' || state.job.id === 'coop-host');
+  const hasMeta = state.cerberus && (state.cerberus.rank != null || state.cerberus.score != null || state.cerberus.captchaLeft != null);
+  return Boolean((state.cerberus && state.cerberus.active) || isCoopSelected || isCoopRunning || hasMeta);
 }
 
 function parseCerberusLine(line, at) {
   let changed = false;
+
+  const captchaMatch = line.match(/(?:CAPTCHA_STATUS\s+)?fails_left=(\d+)/i);
+  if (captchaMatch) {
+    const val = Number(captchaMatch[1]);
+    if (Number.isFinite(val)) {
+      state.cerberus.captchaLeft = val;
+      changed = true;
+    }
+  }
+
+  const rankTagMatch = line.match(/CERBERUS_RANK\s+rank=([^\s]+)\s+score=([^\s]+)/i);
+  if (rankTagMatch) {
+    const r = Number(rankTagMatch[1]);
+    const s = Number(rankTagMatch[2]);
+    if (Number.isFinite(r) && r > 0) { state.cerberus.rank = r; changed = true; }
+    if (Number.isFinite(s)) { state.cerberus.score = s; changed = true; }
+  } else {
+    const rankMatch = line.match(/\bRank:\s*#(\d+)/i);
+    if (rankMatch) {
+      const r = Number(rankMatch[1]);
+      if (Number.isFinite(r) && r > 0) { state.cerberus.rank = r; changed = true; }
+    }
+    const scoreMatch = line.match(/\bTotal Score:\s*([\d.,]+)/i);
+    if (scoreMatch) {
+      const s = Number(scoreMatch[1].replace(/[.,]/g, ''));
+      if (Number.isFinite(s)) { state.cerberus.score = s; changed = true; }
+    }
+  }
+
+  const teamIdx = line.indexOf('TEAM_STATE ');
+  if (teamIdx >= 0) {
+    try {
+      const payload = JSON.parse(line.slice(teamIdx + 'TEAM_STATE '.length).trim());
+      if (Array.isArray(payload.players)) {
+        state.cerberus.players = payload.players;
+        state.cerberus.active = true;
+        state.cerberus.updatedAt = at || new Date().toISOString();
+        changed = true;
+      }
+    } catch (_) {}
+  }
+
   if (/\b(?:WIN|LOSE)\s+CERBERUS\b/i.test(line) || /\bRETRY\s*\(/i.test(line) || /\bSERVER\s+(?:force_lobby|destroy_battle)\b/i.test(line) || /\bbattle_(?:win|lose|finish)\b/i.test(line)) {
-    if (state.cerberus.active || state.cerberus.hasLiveData) {
-      state.cerberus = createDefaultCerberusState();
+    if (state.cerberus.active || state.cerberus.hasLiveData || (state.cerberus.players && state.cerberus.players.length)) {
+      state.cerberus = createDefaultCerberusState(state.cerberus);
       return true;
     }
-    return false;
+    return changed;
   }
   if (/\bRECV\s+info\/(?:join|init|start|start_atb)\b/i.test(line) || /\bbattle_start\b/i.test(line)) {
     if (!state.cerberus.active) {
-      state.cerberus = { ...createDefaultCerberusState(), active: true, updatedAt: at || new Date().toISOString() };
+      state.cerberus = { ...createDefaultCerberusState(state.cerberus), active: true, updatedAt: at || new Date().toISOString() };
       changed = true;
     }
   }
@@ -633,10 +900,80 @@ function renderCerberusMonitor() {
     badge.textContent = 'SIAP MONITOR';
   }
 
+  $('cerberusRank').textContent = cerb.rank != null ? `#${formatHpNum(cerb.rank)}` : '-';
+  $('cerberusScore').textContent = cerb.score != null ? formatHpNum(cerb.score) : '-';
+  const capPill = $('cerberusCaptchaPill');
+  const capEl = $('cerberusCaptchaLeft');
+  if (cerb.captchaLeft != null) {
+    const isCritical = cerb.captchaLeft <= 3;
+    capPill.classList.toggle('danger', isCritical);
+    capEl.textContent = isCritical ? `${cerb.captchaLeft} (STOP!)` : String(cerb.captchaLeft);
+  } else {
+    capPill.classList.remove('danger');
+    capEl.textContent = '-';
+  }
+
   $('cerberusTotalHp').textContent = `${formatHpNum(totalHp)} / ${formatHpNum(totalMax)}`;
   $('cerberusLastUpdate').textContent = cerb.hasLiveData && cerb.updatedAt
     ? `Update ${new Date(cerb.updatedAt).toLocaleTimeString()}`
     : 'Belum ada data live';
+
+  const battleVisible = Boolean(cerb.active);
+  $('cerberusSummaryPill').classList.toggle('hidden', !battleVisible);
+  $('cerberusBody').classList.toggle('hidden', !battleVisible);
+  $('cerberusTeamSection').classList.toggle('hidden', !battleVisible);
+
+  const teamGrid = $('cerberusTeamGrid');
+  if (teamGrid) {
+    const players = Array.isArray(cerb.players) && cerb.players.length > 0
+      ? cerb.players.slice(0, 3)
+      : [
+          { id: 'self', name: (state.session.active && state.session.active.name) || 'Player 1 (Anda)', hp: null, maxHp: null, isSelf: true, buffs: [] },
+          { id: 'mate1', name: 'Teammate 1', hp: null, maxHp: null, isSelf: false, buffs: [] },
+          { id: 'mate2', name: 'Teammate 2', hp: null, maxHp: null, isSelf: false, buffs: [] }
+        ];
+    teamGrid.innerHTML = players.map(p => {
+      const hpKnown = p.hp != null && Number.isFinite(Number(p.hp));
+      const hpVal = hpKnown ? Math.max(0, Number(p.hp)) : 0;
+      const maxVal = p.maxHp != null && Number(p.maxHp) > 0 ? Number(p.maxHp) : (hpKnown ? Math.max(1, hpVal) : 1);
+      const pct = hpKnown ? Math.max(0, Math.min(100, (hpVal / maxVal) * 100)) : 0;
+      const dead = Boolean(p.dead || p.left || (hpKnown && hpVal <= 0));
+      const low = !dead && hpKnown && pct <= 30;
+      const buffs = Array.isArray(p.buffs) ? p.buffs.filter(Boolean) : [];
+      const avatarSrc = p.isSelf ? '/player_self.png' : '/player_mate.png';
+      const hpLabel = hpKnown
+        ? (p.maxHp ? `${formatHpNum(hpVal)} / ${formatHpNum(maxVal)}` : `${formatHpNum(hpVal)}`)
+        : 'Menunggu data';
+      return `
+        <div class="cerberus-player-card ${p.isSelf ? 'self' : ''} ${dead ? 'dead' : ''} ${low ? 'low' : ''}">
+          <div class="player-top">
+            <div class="player-buffs">
+              ${buffs.length
+                ? buffs.map(b => `<span class="player-buff-badge">${escapeHtml(b)}</span>`).join('')
+                : '<span class="player-buff-empty">Tidak ada buff</span>'}
+            </div>
+            <div class="player-name-row">
+              <strong class="player-name" title="${escapeHtml(p.name || p.id)}">${escapeHtml(p.name || p.id)}</strong>
+              ${p.isSelf ? '<span class="player-self-tag">ANDA</span>' : ''}
+            </div>
+          </div>
+          <div class="player-avatar-wrap">
+            <img src="${avatarSrc}" alt="${escapeHtml(p.name || 'Player')}" class="player-avatar">
+            ${dead ? '<span class="player-dead-overlay">KO</span>' : ''}
+          </div>
+          <div class="player-hp-wrap">
+            <div class="player-hp-meta">
+              <span>HP</span>
+              <strong>${escapeHtml(hpLabel)}</strong>
+            </div>
+            <div class="player-hp-track">
+              <div class="player-hp-fill" style="width:${hpKnown ? pct.toFixed(1) : 0}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
 
   const barsHost = $('cerberusBars');
   if (barsHost.children.length !== 3) {
@@ -821,8 +1158,15 @@ async function pickCharacter(id) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id })
     });
+    state.charStatus = null;
     closeCharModal();
     renderAuthOrApp();
+    if (state.selected && (state.selected.id === 'coop-join' || state.selected.id === 'coop-host')) {
+      loadCerberusStatus();
+    }
+    if (state.selected && state.selected.id === 'state') {
+      loadCharacterStatus(true);
+    }
     toast(`Selamat datang, ${state.session.active.name}!`, 'success');
   } catch (err) {
     toast(err.message, 'error');
@@ -907,9 +1251,13 @@ function connectSSE() {
   source.addEventListener('run', e => {
     const nextJob = JSON.parse(e.data);
     if (state.job && !nextJob) {
+      const endedId = state.job.id;
       state.lastJobLabel = state.job.label;
       state.lastJobEnded = true;
-      state.cerberus = createDefaultCerberusState();
+      state.cerberus = createDefaultCerberusState(state.cerberus);
+      if (endedId === 'coop-join' || endedId === 'coop-host') {
+        loadCerberusStatus();
+      }
     }
     if (nextJob) {
       state.lastJobLabel = nextJob.label;
@@ -990,6 +1338,7 @@ $('run').onclick = async () => {
   if (state.selected.id === 'coop-join' || state.selected.id === 'coop-host') {
     state.cerberus = createDefaultCerberusState();
     renderCerberusMonitor();
+  renderCharacterStatus();
   }
   try {
     await call('/api/run', {
@@ -1058,6 +1407,10 @@ $('expandTermBtn').onclick = () => {
   $('expandTermBtn').classList.toggle('active', state.expandedTerm);
 };
 
+if ($('refreshCharStatusBtn')) {
+  $('refreshCharStatusBtn').onclick = () => loadCharacterStatus(true);
+}
+
 $('copyLogsBtn').onclick = async () => {
   const text = state.logs.map(l => `[${new Date(l.at).toLocaleTimeString()}] [${l.tag}] ${l.text}`).join('\n');
   if (!text) return toast('Belum ada aktivitas untuk disalin.');
@@ -1077,6 +1430,7 @@ $('clear').onclick = () => {
   renderStatus();
   renderActivity();
   renderCerberusMonitor();
+  renderCharacterStatus();
 };
 
 $('openConfigSidebarBtn').onclick = () => openConfigModal('accounts.txt');
