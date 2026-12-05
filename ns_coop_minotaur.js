@@ -1003,7 +1003,7 @@ function trackReactiveForce(active, message, selfId, hpBefore, hpAfter, logFn) {
     active.reactiveForcePending = true;
     if (logFn) {
         const detail = hpDrop > 0 ? ' (HP -' + hpDrop + ' -> ' + hpAfter + ')' : ' (feedback packet)';
-        logFn('REACTIVE_FORCE terdeteksi saat skill345' + detail + '; prioritas Senjutsu: Super Charges (skill3500) berikutnya');
+        logFn('REACTIVE_FORCE terdeteksi saat skill345' + detail + '; prioritas Kinjutsu: Advanced Christmas Box (skill608) berikutnya');
     }
     return true;
 }
@@ -1016,6 +1016,11 @@ function pickNamedSkill(skills, names, fallbackId) {
 function pickSuperChargesSkill(skills, extraSkills = []) {
     const pool = [...(skills || []), ...(extraSkills || [])];
     return pickNamedSkill(pool, ['super charges', 'super charge'], '3500');
+}
+function pickChristmasBoxSkill(skills, extraSkills = []) {
+    const pool = [...(skills || []), ...(extraSkills || [])];
+    return pickNamedSkill(pool, ['advanced christmas box', 'advance christmas box'], '608')
+        || pickNamedSkill(pool, ['christmas box'], '600');
 }
 function hasFullQuickmatchTeam(players) { return Array.isArray(players) && players.length >= 3; }
 function isUchihaRazq(charName) { return String(charName || '').trim().toLowerCase() === 'uchiha razq'; }
@@ -1080,15 +1085,12 @@ function chooseSmartSequenceTurn(sequence, skills, targetId, turn, priorityLabel
 }
 function buildUchihaRazqSequence(pool) {
     const primary = [
-        pickNamedSkill(pool, ['thunder explosion'], '633'),
+        pickNamedSkill(pool, ['five element consuming seal', 'five elements consuming seal', 'five elements seal'], '345'),
+        pickNamedSkill(pool, ['extreme rabbit boxing'], '803'),
+        pickChristmasBoxSkill(pool),
         pickNamedSkill(pool, ['flame armor'], '629'),
         pickNamedSkill(pool, ['electric smash'], '632'),
-        pickNamedSkill(pool, ['extreme rabbit boxing'], '803'),
         pickNamedSkill(pool, ['dragon sublimation'], '3110'),
-        pickNamedSkill(pool, ['five element consuming seal', 'five elements seal'], '345'),
-        pickNamedSkill(pool, ['gun blasting'], '596'),
-        pickNamedSkill(pool, ['advanced aphrodite s blessing', 'aphrodite s blessing'], '854'),
-        pickNamedSkill(pool, ['dance of fujin'], '151'),
     ].filter(Boolean);
     const primaryIds = new Set(primary.map(s => String(s.id)));
     const deckTaiSen = (pool || []).filter(s => {
@@ -1099,26 +1101,63 @@ function buildUchihaRazqSequence(pool) {
     });
     const backup = [
         ...deckTaiSen,
+        pickNamedSkill(pool, ['thunder explosion'], '633'),
+        pickNamedSkill(pool, ['gun blasting'], '596'),
+        pickNamedSkill(pool, ['advanced aphrodite s blessing', 'aphrodite s blessing'], '854'),
+        pickNamedSkill(pool, ['dance of fujin'], '151'),
         pickNamedSkill(pool, ['vacuum bomb'], '623'),
         pickNamedSkill(pool, ['minotaur s sweep', 'minotaur sweep'], '728'),
         pickNamedSkill(pool, ['kinjutsu evasion', 'evasion'], '39'),
     ].filter(Boolean).filter((s, idx, arr) => !primaryIds.has(String(s.id)) && arr.findIndex(x => String(x.id) === String(s.id)) === idx);
     return { primary, backup };
 }
+function hasLowCerberusHeadHp(battleState, threshold = 0.15) {
+    const enemies = battleState && Array.isArray(battleState.enemies) ? battleState.enemies : [];
+    return enemies.some(e => e && Number(e.maxHp) > 0 && Number(e.hp) > 0 && (Number(e.hp) / Number(e.maxHp)) < threshold);
+}
+function chooseUchihaRazqTurn(skills, head, turn, opts = {}, labelPrefix = 'razq') {
+    const isCerberus = !opts || opts.boss == null || String(opts.boss).toLowerCase() === 'cerberus';
+    const battleState = opts && opts.battleState ? opts.battleState : null;
+    const pool = opts && opts.extraSkills ? [...(skills || []), ...opts.extraSkills] : skills;
+    const { primary, backup } = buildUchihaRazqSequence(pool);
+    const superCharges = pickSuperChargesSkill(skills, opts && opts.extraSkills);
+    const christmasBox = pickChristmasBoxSkill(skills, opts && opts.extraSkills);
+    const flameArmor = pickNamedSkill(pool, ['flame armor'], '629');
+    const dragonSublimation = pickNamedSkill(pool, ['dragon sublimation'], '3110');
+    if (isCerberus && opts && opts.reactiveForcePending && christmasBox && isSkillReadyForState(christmasBox, battleState).ready) {
+        return { skill: christmasBox, action: christmasBox.action || 'skill', targetId: head, label: labelPrefix + '_reactive_christmas_box', override: true, consumedReactiveForce: true };
+    }
+    const idx = primary.length ? (turn % primary.length) : 0;
+    const nextTurnAfterSlot = idx + 1;
+    if (opts && opts.flameArmorPending && flameArmor && isSkillReadyForState(flameArmor, battleState).ready) {
+        return { skill: flameArmor, action: flameArmor.action || 'skill', targetId: head, label: labelPrefix + '_pending_flame_armor', nextTurn: nextTurnAfterSlot, consumedFlameArmorPending: true };
+    }
+    const scheduled = primary[idx] || null;
+    const scheduledId = String(scheduled && scheduled.id || '');
+    if (scheduledId === '629' && dragonSublimation) {
+        const restricted = Boolean(battleState && battleState.restricted);
+        const lowHead = isCerberus && hasLowCerberusHeadHp(battleState, 0.15);
+        const flameCheck = isSkillReadyForState(scheduled, battleState);
+        const notOnCooldown = flameCheck.reason !== 'cooldown';
+        if ((lowHead || restricted) && notOnCooldown && isSkillReadyForState(dragonSublimation, battleState).ready) {
+            return { skill: dragonSublimation, action: 'senjutsu', targetId: head, label: labelPrefix + '_flame_armor_dragon_sublimation', override: true, setFlameArmorPending: true };
+        }
+    }
+    if (scheduledId === '632' && dragonSublimation && battleState) {
+        const elecCheck = isSkillReadyForState(scheduled, battleState);
+        if ((elecCheck.reason === 'restrict' || elecCheck.reason === 'cp') && isSkillReadyForState(dragonSublimation, battleState).ready) {
+            return { skill: dragonSublimation, action: 'senjutsu', targetId: head, label: labelPrefix + '_electric_smash_dragon_sublimation', nextTurn: nextTurnAfterSlot };
+        }
+    }
+    return chooseSmartSequenceTurn(primary, pool, head, turn, labelPrefix + '_priority', labelPrefix + '_fallback', battleState, superCharges, backup);
+}
 function chooseQuickmatchTurn(charName, skills, enemyIds, turn, opts = {}) {
     const head = (opts && opts.battleState && opts.battleState.livingTargetId != null)
         ? opts.battleState.livingTargetId
         : (enemyIds && enemyIds[0]);
-    const isCerberus = !opts || opts.boss == null || String(opts.boss).toLowerCase() === 'cerberus';
     const battleState = opts && opts.battleState ? opts.battleState : null;
     if (isUchihaRazq(charName)) {
-        const superCharges = pickSuperChargesSkill(skills, opts && opts.extraSkills);
-        if (isCerberus && opts && opts.reactiveForcePending && superCharges && isSkillReadyForState(superCharges, battleState).ready) {
-            return { skill: superCharges, action: 'senjutsu', targetId: head, label: 'razq_reactive_super_charges', override: true, consumedReactiveForce: true };
-        }
-        const pool = opts && opts.extraSkills ? [...(skills || []), ...opts.extraSkills] : skills;
-        const { primary, backup } = buildUchihaRazqSequence(pool);
-        return chooseSmartSequenceTurn(primary, pool, head, turn, 'razq_priority', 'razq_fallback', battleState, superCharges, backup);
+        return chooseUchihaRazqTurn(skills, head, turn, opts, 'razq');
     }
     const fallback = rankedSkills(skills, ['2004']);
     if (battleState && fallback.length) {
@@ -1592,9 +1631,11 @@ async function runLive(args, account) {
                     if (!active.skillCooldowns) active.skillCooldowns = new Map();
                     tickSelfSkillCooldowns(active.skillCooldowns);
                     const restricted = Number(active.restrictedTurns) > 0;
+                    const teamSnap = (active.battle && typeof active.battle.getTeamStatus === 'function') ? active.battle.getTeamStatus() : null;
                     const turn = chooseQuickmatchTurn(result.charName, result.skills, active.battle.enemyIds, active.turn, {
                         boss: args.boss,
                         reactiveForcePending: Boolean(active.reactiveForcePending),
+                        flameArmorPending: Boolean(active.flameArmorPending),
                         extraSkills: result.skills,
                         battleState: {
                             cp: selfRes.cp,
@@ -1602,10 +1643,13 @@ async function runLive(args, account) {
                             cooldowns: active.skillCooldowns,
                             livingTargetId: step.targetId,
                             restricted,
+                            enemies: teamSnap && Array.isArray(teamSnap.enemies) ? teamSnap.enemies : [],
                         },
                     });
                     if (restricted) active.restrictedTurns = Math.max(0, Number(active.restrictedTurns) - 1);
                     if (turn.consumedReactiveForce) active.reactiveForcePending = false;
+                    if (turn.consumedFlameArmorPending) active.flameArmorPending = false;
+                    if (turn.setFlameArmorPending) active.flameArmorPending = true;
                     if (!turn.override) active.turn = turn.nextTurn != null ? turn.nextTurn : (active.turn + 1);
                     const action = turn.action || (turn.skill ? (turn.skill.action || (Number(turn.skill.id) >= 3000 ? 'senjutsu' : 'skill')) : 'weapon_attack');
                     const actorId = step.charId || (active.battle && active.battle.battleCharId) || botId;
@@ -1840,16 +1884,8 @@ function chooseCerberusTurn(skills, enemyIds, turn, charName = '', opts = {}) {
     const head = (opts && opts.battleState && opts.battleState.livingTargetId != null)
         ? opts.battleState.livingTargetId
         : (enemyIds && enemyIds[0]);
-    const isCerberus = !opts || opts.boss == null || String(opts.boss).toLowerCase() === 'cerberus';
-    const battleState = opts && opts.battleState ? opts.battleState : null;
     if (isUchihaRazq(charName)) {
-        const superCharges = pickSuperChargesSkill(skills, opts && opts.extraSkills);
-        if (isCerberus && opts && opts.reactiveForcePending && superCharges && isSkillReadyForState(superCharges, battleState).ready) {
-            return { skill: superCharges, action: 'senjutsu', targetId: head, label: 'razq_host_reactive_super_charges', override: true, consumedReactiveForce: true };
-        }
-        const pool = opts && opts.extraSkills ? [...(skills || []), ...opts.extraSkills] : skills;
-        const { primary, backup } = buildUchihaRazqSequence(pool);
-        return chooseSmartSequenceTurn(primary, pool, head, turn, 'razq_host_priority', 'razq_host_fallback', battleState, superCharges, backup);
+        return chooseUchihaRazqTurn(skills, head, turn, opts, 'razq_host');
     }
     const deck = buildSkillDeck(skills);
     const sequence = [];

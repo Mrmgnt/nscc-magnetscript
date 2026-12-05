@@ -608,5 +608,145 @@
     "charName": "GOJO SATORU",
     "mode": "full",
     "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T03:46:30.558Z",
+    "endedAt": "2026-12-04T03:47:04.009Z",
+    "user": "Mrmgnt1",
+    "charId": "00084612",
+    "charName": "Uzumaki Magnet",
+    "mode": "full",
+    "summary": "Battle: 5x | Mini-game: 5x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T03:46:32.858Z",
+    "endedAt": "2026-12-04T03:47:07.897Z",
+    "user": "Mrmgnt2",
+    "charId": "00084855",
+    "charName": "mrmgnt2",
+    "mode": "full",
+    "summary": "Battle: 5x | Mini-game: 5x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T03:46:28.264Z",
+    "endedAt": "2026-12-04T03:47:21.622Z",
+    "user": "Mrmgnt",
+    "charId": "00084542",
+    "charName": "Uchiha Razq",
+    "mode": "full",
+    "summary": "Battle: 8x | Mini-game: 8x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T03:47:04.118Z",
+    "endedAt": "2026-12-04T03:47:38.253Z",
+    "user": "dummymagnet",
+    "charId": "00088581",
+    "charName": "dummymagnet",
+    "mode": "full",
+    "summary": "Battle: 5x | Mini-game: 5x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T03:47:08.018Z",
+    "endedAt": "2026-12-04T03:47:39.320Z",
+    "user": "Mrmgnt3",
+    "charId": "00088578",
+    "charName": "MagnetPrime",
+    "mode": "full",
+    "summary": "Battle: 5x | Mini-game: 5x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T03:47:22.766Z",
+    "endedAt": "2026-12-04T03:48:14.611Z",
+    "user": "Mrmgnt",
+    "charId": "00086725",
+    "charName": "GOKU",
+    "mode": "full",
+    "summary": "Battle: 8x | Mini-game: 8x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T03:48:15.788Z",
+    "endedAt": "2026-12-04T03:49:04.585Z",
+    "user": "Mrmgnt",
+    "charId": "00087203",
+    "charName": "GOJO SATORU",
+    "mode": "full",
+    "summary": "Battle: 8x | Mini-game: 8x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T06:47:26.603Z",
+    "endedAt": "2026-12-04T06:47:45.954Z",
+    "user": "Mrmgnt",
+    "charId": "00084542",
+    "charName": "Uchiha Razq",
+    "mode": "full",
+    "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T06:47:26.788Z",
+    "endedAt": "2026-12-04T06:47:46.393Z",
+    "user": "Mrmgnt1",
+    "charId": "00084612",
+    "charName": "Uzumaki Magnet",
+    "mode": "full",
+    "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T06:48:02.594Z",
+    "endedAt": "2026-12-04T06:48:26.811Z",
+    "user": "Mrmgnt2",
+    "charId": "00084855",
+    "charName": "mrmgnt2",
+    "mode": "full",
+    "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T06:48:04.995Z",
+    "endedAt": "2026-12-04T06:48:29.848Z",
+    "user": "Mrmgnt",
+    "charId": "00086725",
+    "charName": "GOKU",
+    "mode": "full",
+    "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T06:48:37.760Z",
+    "endedAt": "2026-12-04T06:48:57.749Z",
+    "user": "Mrmgnt3",
+    "charId": "00088578",
+    "charName": "MagnetPrime",
+    "mode": "full",
+    "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T06:48:50.486Z",
+    "endedAt": "2026-12-04T06:49:09.721Z",
+    "user": "Mrmgnt",
+    "charId": "00087203",
+    "charName": "GOJO SATORU",
+    "mode": "full",
+    "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
+  },
+  {
+    "ok": true,
+    "startedAt": "2026-12-04T06:49:05.198Z",
+    "endedAt": "2026-12-04T06:49:24.154Z",
+    "user": "dummymagnet",
+    "charId": "00088581",
+    "charName": "dummymagnet",
+    "mode": "full",
+    "summary": "Battle: 3x | Mini-game: 3x | Gacha: 0x"
   }
 ]
